@@ -15,7 +15,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -91,7 +93,7 @@ class LiveCorridorTelemetry:
         self.traffic_adjusted_edges = 0
         self.traffic_provider = "weather_coupled_osrm"
         self.last_error: str | None = None
-        self._traffic_cache: dict[tuple[float, float], tuple[float, float]] = {}
+        self._traffic_cache: dict[tuple[float, float], tuple[float | None, float]] = {}
 
     def _network_allowed(self) -> bool:
         if self._injected_http is not None:
@@ -208,14 +210,29 @@ class LiveCorridorTelemetry:
             curr_spd = float(seg.get("currentSpeed") or 0.0)
             free_spd = float(seg.get("freeFlowSpeed") or 0.0)
             if curr_spd <= 0.0 or free_spd <= 0.0:
+                self._traffic_cache[cache_key] = (None, time.monotonic())
                 return None
             ratio = round(max(0.30, min(1.0, curr_spd / free_spd)), 4)
             self._traffic_cache[cache_key] = (ratio, time.monotonic())
             return ratio
         except Exception as exc:
-            self.last_error = f"TomTom traffic failed ({type(exc).__name__}): {exc}"
+            # Negative-cache HTTP 400/404 (e.g. off-road coordinates) so we don't retry them
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in (400, 404):
+                self._traffic_cache[cache_key] = (None, time.monotonic())
+            safe_msg = re.sub(r"([?&]key=)[^&\s'\"]+", r"\1***", str(exc))
+            self.last_error = f"TomTom traffic failed ({type(exc).__name__}): {safe_msg}"
             logger.warning("%s", self.last_error)
             return None
+
+    def _node_coords(self, graph_store: CorridorGraphStore, node_id: str) -> tuple[float, float] | None:
+        nodes = graph_store.graph.nodes
+        nd = dict(nodes[node_id]) if node_id in nodes else {}
+        if ("latitude" not in nd or "longitude" not in nd) and graph_store._registry.validate_id(node_id):
+            ent = graph_store._registry.get(node_id)
+            return float(ent.latitude), float(ent.longitude)
+        if "latitude" in nd and "longitude" in nd:
+            return float(nd["latitude"]), float(nd["longitude"])
+        return None
 
     def apply_to_graph_store(
         self,
@@ -226,10 +243,34 @@ class LiveCorridorTelemetry:
     ) -> dict[str, Any]:
         """Idempotently scale graph edge costs, transit times, and capacities from `_seed_*` baselines."""
         weather_by_node = {str(w["entity_id"]): w for w in (weather_telemetry or []) if w.get("entity_id")}
-        nodes = graph_store.graph.nodes
         tomtom_key = os.environ.get("TOMTOM_API_KEY", "").strip()
         traffic_hits = 0
         weather_hits = 0
+
+        # Pre-fetch TomTom ratios once per unique road endpoint (concurrently when live)
+        node_ratios: dict[str, float] = {}
+        if enable_traffic and tomtom_key and self._network_allowed():
+            unique_coords: dict[str, tuple[float, float]] = {}
+            for u, v, _key, data in graph_store.graph.edges(keys=True, data=True):
+                if "RAIL" in str(data.get("mode", "ROAD")).upper():
+                    continue
+                for nid in (str(u), str(v)):
+                    if nid not in unique_coords:
+                        coords = self._node_coords(graph_store, nid)
+                        if coords is not None:
+                            unique_coords[nid] = coords
+            items = list(unique_coords.items())
+            if self._injected_http is None and len(items) > 1:
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    results = pool.map(lambda it: (it[0], self.fetch_tomtom_speed_ratio(it[1][0], it[1][1])), items)
+                    for nid, ratio in results:
+                        if ratio is not None:
+                            node_ratios[nid] = ratio
+            else:
+                for nid, (lat, lon) in items:
+                    ratio = self.fetch_tomtom_speed_ratio(lat, lon)
+                    if ratio is not None:
+                        node_ratios[nid] = ratio
 
         for u, v, _key, data in graph_store.graph.edges(keys=True, data=True):
             if "_seed_base_cost_per_teu" not in data:
@@ -254,21 +295,14 @@ class LiveCorridorTelemetry:
 
             traffic_ratio = 1.0
             if enable_traffic and tomtom_key and "RAIL" not in mode.upper():
-                nu = dict(nodes[u]) if u in nodes else {}
-                nv = dict(nodes[v]) if v in nodes else {}
-                if "latitude" not in nu and graph_store._registry.validate_id(str(u)):
-                    eu = graph_store._registry.get(str(u))
-                    nu["latitude"], nu["longitude"] = eu.latitude, eu.longitude
-                if "latitude" not in nv and graph_store._registry.validate_id(str(v)):
-                    ev = graph_store._registry.get(str(v))
-                    nv["latitude"], nv["longitude"] = ev.latitude, ev.longitude
-                if "latitude" in nu and "longitude" in nu and "latitude" in nv and "longitude" in nv:
-                    mid_lat = (float(nu["latitude"]) + float(nv["latitude"])) / 2.0
-                    mid_lon = (float(nu["longitude"]) + float(nv["longitude"])) / 2.0
-                    sampled = self.fetch_tomtom_speed_ratio(mid_lat, mid_lon)
-                    if sampled is not None:
-                        traffic_ratio = sampled
-                        traffic_hits += 1
+                r_u = node_ratios.get(str(u))
+                r_v = node_ratios.get(str(v))
+                if r_u is not None and r_v is not None:
+                    traffic_ratio = round((r_u + r_v) / 2.0, 4)
+                    traffic_hits += 1
+                elif r_u is not None or r_v is not None:
+                    traffic_ratio = float(r_u if r_u is not None else r_v)
+                    traffic_hits += 1
 
             effective_speed = max(0.20, spd_factor * traffic_ratio)
             data["base_cost_per_teu"] = round(seed_cost * self.cost_multiplier * weather_cost_factor, 2)
