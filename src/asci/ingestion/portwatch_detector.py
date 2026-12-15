@@ -39,6 +39,11 @@ _PORTWATCH_NAME_TO_ID: dict[str, str] = {
     "kochi (chochin)": "PORT_COCHIN",
     "new mangalore": "PORT_NEW_MANGALORE",
 }
+# PortWatch ids used by the South India benchmark registries (which carry no portwatch_id metadata).
+_LEGACY_PORTID_TO_ID: dict[str, str] = {
+    "port235": "PORT_CHENNAI", "port534": "PORT_KAMARAJAR", "port1331": "PORT_VOC",
+    "port583": "PORT_COCHIN", "port599": "PORT_KRISHNAPATNAM", "port811": "PORT_NEW_MANGALORE",
+}
 
 
 class PortWatchAnomalyDetector:
@@ -94,16 +99,28 @@ class PortWatchAnomalyDetector:
                 )
         return observations
 
+    def _portid_map(self) -> dict[str, str]:
+        """PortWatch portid -> canonical entity id, from registry metadata or the legacy name table."""
+        mapped = {
+            str(e.metadata["portwatch_id"]): e.id
+            for e in self.registry.all_entities().values()
+            if e.metadata.get("portwatch_id")
+        }
+        return mapped or dict(_LEGACY_PORTID_TO_ID)
+
     def _fetch_live_arcgis_observations(self) -> list[PortObservation]:
-        """Attempt live IMF PortWatch ArcGIS query for major South India ports."""
+        """Live IMF PortWatch ArcGIS query for every registry port with a PortWatch id."""
+        id_map = self._portid_map()
+        port_ids = ",".join(f"'{pid}'" for pid in sorted(id_map))
+        days = 30 if len(id_map) > 8 else 45  # stay under the 2,000-row ArcGIS transfer limit
         resp = httpx.get(
             self.api_url,
             params={
-                "where": "portid IN ('port235','port534','port1331','port583','port599','port811') "
-                f"AND date >= timestamp '{(datetime.now(UTC) - timedelta(days=45)).strftime('%Y-%m-%d')} 00:00:00'",
-                "outFields": "portname,date,portcalls",
+                "where": f"portid IN ({port_ids}) "
+                f"AND date >= timestamp '{(datetime.now(UTC) - timedelta(days=days)).strftime('%Y-%m-%d')} 00:00:00'",
+                "outFields": "portid,portname,date,portcalls",
                 "orderByFields": "date DESC,portname ASC",
-                "resultRecordCount": "1000",
+                "resultRecordCount": "2000",
                 "f": "json",
             },
             headers={"User-Agent": "ASCI-Control-Tower/2.0"},
@@ -124,7 +141,7 @@ class PortWatchAnomalyDetector:
             if not isinstance(attrs, dict):
                 continue
             pname = str(attrs.get("portname") or "").strip().lower()
-            entity_id = _PORTWATCH_NAME_TO_ID.get(pname)
+            entity_id = id_map.get(str(attrs.get("portid") or "")) or _PORTWATCH_NAME_TO_ID.get(pname)
             if not entity_id or not self.registry.validate_id(entity_id):
                 continue
 

@@ -89,7 +89,7 @@ export function NotificationDrawer({
                             : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                         }`}
                       >
-                        {isLive ? "LIVE" : "FALLBACK"}
+                        {isLive ? "LIVE" : src.fetch_mode === "unavailable" ? "OFFLINE" : "FALLBACK"}
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between text-[10px] text-light-text-muted dark:text-dark-text-muted">

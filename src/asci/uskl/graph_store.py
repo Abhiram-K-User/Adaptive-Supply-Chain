@@ -70,11 +70,10 @@ class CorridorGraphStore:
         network_scale: str = "v0_core",
     ) -> CorridorGraphStore:
         """Load NetworkX MultiDiGraph from JSON seed file for the specified network scale."""
-        filename = (
-            "corridor_graph_v1.json"
-            if network_scale == "v1_corridor"
-            else "corridor_graph_v0.json"
-        )
+        filename = {
+            "v1_corridor": "corridor_graph_v1.json",
+            "v2_india": "india_graph.json",
+        }.get(network_scale, "corridor_graph_v0.json")
         if seed_path is None:
             candidate = Path(__file__).resolve().parents[3] / "data" / "seeds" / filename
             if not candidate.exists():

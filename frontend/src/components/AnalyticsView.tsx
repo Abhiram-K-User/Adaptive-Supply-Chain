@@ -13,16 +13,18 @@ import { EvidenceView } from "./EvidenceView";
 import { EvaluationResults } from "./EvaluationResults";
 import { TraceView } from "./TraceView";
 import { KpiCard } from "./common/KpiCard";
-import type { CanonicalEntity, PlanResponse } from "../types/asci";
+import type { CanonicalEntity, DataSourcesResponse, PlanResponse } from "../types/asci";
 
 interface AnalyticsViewProps {
   entities: CanonicalEntity[];
   planResponse: PlanResponse | null;
+  dataSources?: DataSourcesResponse | null;
 }
 
 export function AnalyticsView({
   entities,
   planResponse,
+  dataSources = null,
 }: AnalyticsViewProps) {
   const [subTab, setSubTab] = useState<"summary" | "traces" | "evidence" | "benchmarks">(
     "summary"
@@ -102,7 +104,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("summary")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "summary"
-              ? "bg-[#101C2C] text-white shadow-xs dark:bg-accent-cyan dark:text-[#090D14]"
+              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >
@@ -115,7 +117,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("evidence")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "evidence"
-              ? "bg-[#101C2C] text-white shadow-xs dark:bg-accent-cyan dark:text-[#090D14]"
+              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >
@@ -128,7 +130,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("traces")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "traces"
-              ? "bg-[#101C2C] text-white shadow-xs dark:bg-accent-cyan dark:text-[#090D14]"
+              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >
@@ -155,49 +157,80 @@ export function AnalyticsView({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
             <KpiCard
-              title="Corridor Network Scale"
+              title="Network Scale"
               value={`${entities.length} Nodes`}
-              comparison="118 Canonical Entities"
+              comparison={dataSources?.network_scale === "v2_india" ? "Built from public data" : "Benchmark topology"}
               status="info"
-              trend="up"
-              subtitle="Gate G2 Calibrated Topology"
-              sparklineData={[23, 45, 80, 118]}
+              trend="neutral"
+              subtitle={dataSources?.built_at ? `Built ${dataSources.built_at.slice(0, 10)}` : "—"}
             />
 
             <KpiCard
-              title="Calculated Pipeline Compute"
-              value={
-                planResponse
-                  ? `${planResponse.compute_cost.toFixed(3)}s`
-                  : "0.240s"
-              }
-              comparison={`${planResponse?.step_count ?? 5} Pipeline Stages`}
-              status="healthy"
-              trend="up"
-              subtitle="Stage A -> E end-to-end"
-              sparklineData={[0.42, 0.38, 0.31, 0.28, 0.24]}
+              title="Controller Compute"
+              value={planResponse ? planResponse.compute_cost.toFixed(3) : "—"}
+              comparison={planResponse ? `${planResponse.step_count} operator steps` : "No plan yet"}
+              status="info"
+              trend="neutral"
+              subtitle="Stage C operator cost units"
             />
 
             <KpiCard
-              title="Decision Trace Records"
-              value="100% Persisted"
-              comparison="SQLite DecisionTraceStore"
-              status="healthy"
-              trend="up"
-              subtitle="Append-only JSONL audit logs"
-              sparklineData={[1, 1, 1, 1, 1]}
+              title="Cited Sources"
+              value={Object.keys(dataSources?.citations ?? {}).length || "—"}
+              comparison={`${Object.keys(dataSources?.model_parameters ?? {}).length} model parameters`}
+              status="info"
+              trend="neutral"
+              subtitle="Behind network capacities and costs"
             />
 
             <KpiCard
-              title="Citation Verification Gate"
-              value={briefing?.citation_verified ? "PASSED" : "GROUNDED"}
-              comparison={`${evidence.length} Citations cited`}
-              status="healthy"
-              trend="up"
-              subtitle="Anti-hallucination filter"
-              sparklineData={[1, 1, 1, 1, 1]}
+              title="Plan Citations"
+              value={planResponse ? evidence.length : "—"}
+              comparison={briefing ? (briefing.citation_verified ? "Citation check passed" : "Citations not verified") : "No briefing yet"}
+              status={!briefing ? "neutral" : briefing.citation_verified ? "healthy" : "warning"}
+              trend="neutral"
+              subtitle="Live reports indexed as evidence"
             />
           </div>
+
+          {/* Data provenance: every published figure and every model parameter behind the network */}
+          {dataSources && Object.keys(dataSources.citations).length > 0 && (
+            <div className="rounded-md border border-light-border bg-white p-5 shadow-sm dark:border-dark-border dark:bg-dark-card space-y-3">
+              <div className="border-b border-light-border pb-2.5 dark:border-dark-border">
+                <h3 className="text-sm font-bold">Data sources</h3>
+                <p className="text-xs text-ink-muted">
+                  Network facts come from these sources. Model parameters are explicit assumptions where no
+                  public measurement exists.
+                  {dataSources.fx ? ` Costs in USD at ECB rate ₹${dataSources.fx.usd_inr}/USD (${dataSources.fx.date}).` : ""}
+                </p>
+              </div>
+              <ul className="grid grid-cols-1 gap-1.5 text-[12px] md:grid-cols-2">
+                {Object.entries(dataSources.citations).map(([key, c]) => (
+                  <li key={key} className="truncate">
+                    <a href={c.url} target="_blank" rel="noreferrer" className="underline" title={c.title}>
+                      {c.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="pt-2">
+                <div className="eyebrow mb-1.5">Model parameters (assumptions)</div>
+                <table className="w-full text-left text-[12px]">
+                  <tbody className="divide-y divide-light-border dark:divide-dark-border">
+                    {Object.entries(dataSources.model_parameters).map(([key, p]) => (
+                      <tr key={key}>
+                        <td className="py-1.5 pr-3 font-mono">{key}</td>
+                        <td className="py-1.5 pr-3 font-mono">{p.value}</td>
+                        <td className="py-1.5 text-ink-muted">
+                          {p.unit}. {p.basis}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Executive Briefing Card */}
           <div className="rounded-md border border-light-border bg-white p-5 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card space-y-4">

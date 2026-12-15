@@ -42,7 +42,7 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
 
   const plants = useMemo(() => {
     const plantEntities = entities.filter(
-      (e) => e.entity_type === "PLANT" || e.entity_type === "ICD"
+      (e) => e.entity_type === "PLANT"
     );
 
     const forecastMap = new Map<string, number>();
@@ -50,12 +50,10 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
       forecastMap.set(f.plant_id, f.days_of_cover);
     }
 
-    return plantEntities.map((p, idx): PlantStockItem => {
+    return plantEntities.map((p): PlantStockItem => {
       const cover =
-        forecastMap.get(p.id) ??
-        p.days_of_cover ??
-        3.5 + ((idx * 7) % 30) / 10;
-      const demand = p.daily_demand_teu ?? 450 + (idx % 6) * 120;
+        forecastMap.get(p.id) ?? p.days_of_cover ?? 0;
+      const demand = p.daily_demand_teu ?? 0;
       const currentStock = Math.round(cover * demand);
       const safetyDays = 2.5;
 
@@ -70,7 +68,7 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
 
       const inTransit = planResponse?.plan?.allocations
         .filter((a) => a.destination_id === p.id)
-        .reduce((sum, a) => sum + a.flow_teu, 0) ?? Math.round(demand * 0.8);
+        .reduce((sum, a) => sum + a.flow_teu, 0) ?? 0;
 
       return {
         id: p.id,
@@ -101,9 +99,9 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
 
   // Multi-colored reference palette segments
   const commoditySegments = [
-    { label: "Powertrain CKD", value: totalPowertrain, color: "#14c8b2" }, // Cyan
-    { label: "EV Battery Packs", value: totalBattery, color: "#a855f7" },   // Purple
-    { label: "Body & Chassis Parts", value: totalChassis, color: "#38bdf8" }, // Blue
+    { label: "Powertrain CKD", value: totalPowertrain, color: "#2F7F78" }, // Cyan
+    { label: "EV Battery Packs", value: totalBattery, color: "#8A5A2B" },   // Purple
+    { label: "Body & Chassis Parts", value: totalChassis, color: "#2F5F8A" }, // Blue
   ];
 
   const filteredPlants = useMemo(() => {
@@ -129,22 +127,20 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
           title="Corridor Buffer Total"
           value={totalStock.toLocaleString()}
           unit="TEU"
-          comparison="+4.2% MoM"
+          comparison="Model: cover parameter x demand"
           status="info"
           trend="up"
-          subtitle="30 JIT Assembly Facilities"
-          sparklineData={[42000, 43500, 44200, 46000, totalStock]}
+          subtitle={`${plants.length} assembly plants`}
         />
 
         <KpiCard
           title="Average Cover Duration"
           value={avgCover.toFixed(1)}
           unit="days"
-          comparison="Target: 3.5d"
+          comparison="Days-of-cover model parameter"
           status="healthy"
           trend="up"
           subtitle="Min safe production buffer"
-          sparklineData={[3.4, 3.6, 3.5, 3.9, avgCover]}
         />
 
         <KpiCard
@@ -154,7 +150,6 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
           status={criticalCount > 0 ? "critical" : "healthy"}
           trend={criticalCount > 0 ? "down" : "neutral"}
           subtitle="Cover under 2.0 days"
-          sparklineData={[2, 3, 2, 4, criticalCount]}
         />
 
         <KpiCard
@@ -164,11 +159,10 @@ export function InventoryView({ entities, planResponse }: InventoryViewProps) {
               (plants.length || 1)) *
               100
           )}%`}
-          comparison="92% SLA"
+          comparison={`${lowCount} low · ${criticalCount} critical`}
           status="healthy"
           trend="up"
           subtitle="Safe operational envelope"
-          sparklineData={[82, 85, 87, 86, 94]}
         />
       </div>
 

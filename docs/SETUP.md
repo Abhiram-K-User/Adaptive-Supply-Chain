@@ -353,6 +353,14 @@ The local review application uses replay data in `local_data/review`; the live i
 
 Known environment notes are recorded in the local review report: three SWIG deprecation warnings, Vite's existing large-chunk warning, unrelated globally installed package conflicts and two pre-existing E402 imports in the legacy `backend/app/main.py` bootstrap. The configured lint scope (`src tests scripts`) passes. An initial non-terminating Windows native diagnostic did not recur in the concurrency checks or the clean final full regression run; its cause was not established.
 
+### 6.8. National Network (v2_india) and Live Data
+
+The served platform (`backend.app.main`) now defaults to `ASCI_NETWORK_SCALE=v2_india`: 16 container ports, 15 CONCOR ICDs and 15 car/CV plants across India, with 173 road and rail links. `v0_core` and `v1_corridor` remain the synthetic benchmark graphs used by suites S1–S6 and the ablations.
+
+`python scripts/build_india_network.py` rebuilds `data/seeds/india_registry.json`, `india_graph.json` and `india_sources.json` from public sources: IMF PortWatch (port locations, vessel calls), published FY2025-26 TEU throughput, cited plant capacities (company filings and Wikipedia), Nominatim geocoding, OSRM road distances, IRC:64-1990 road capacity, DPIIT/NCAER freight costs and the ECB USD/INR rate. `--offline` rebuilds from the cached fetches. Values with no public source (TEU per vehicle, days of cover, tonnes per TEU, rail rakes per day) are listed as model parameters in `india_sources.json` and on the Records tab.
+
+On this scale a live sync never substitutes the bundled sample feeds: an unreachable source is reported as unavailable. The authored playbook corpus is not loaded; ingested live reports are indexed as citable evidence. `GET /ports/activity` serves measured PortWatch series and `GET /sources` serves the citations. `scripts/rehearse_demo.py` (API) and `scripts/rehearse_demo_ui.py` (browser) rehearse the live flow.
+
 ## 7. Docker Deployment
 
 A multi-stage `Dockerfile` is provided for containerized deployment:

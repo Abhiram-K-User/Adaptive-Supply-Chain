@@ -118,12 +118,12 @@ export function OptimizationView({
 
   const entityNames = new Map(entities.map((e) => [e.id, e.name]));
 
-  const railPct = Math.round((plan?.mode_split?.INTERMODAL_RAIL ?? 0.58) * 100);
-  const roadPct = Math.round((plan?.mode_split?.ROAD ?? 0.42) * 100);
+  const railPct = Math.round((plan?.mode_split?.INTERMODAL_RAIL ?? 0) * 100);
+  const roadPct = Math.round((plan?.mode_split?.ROAD ?? 0) * 100);
 
   const modeSegments = [
-    { label: "Intermodal Rail", value: railPct, color: "#14C8B2" },
-    { label: "Road Freight", value: roadPct, color: "#A855F7" },
+    { label: "Intermodal Rail", value: railPct, color: "#2F7F78" },
+    { label: "Road Freight", value: roadPct, color: "#8A5A2B" },
   ];
 
   const allocations = [...(plan?.allocations ?? [])].sort(
@@ -141,13 +141,8 @@ export function OptimizationView({
     ? entities.find((e) => e.id === activeEvent.primary_entity_id) ?? null
     : null;
   const exposedCapacityTeu = Math.round(
-    (targetEntity?.daily_capacity_teu ?? 2200) * (activeEvent?.severity ?? 0.65)
+    (targetEntity?.daily_capacity_teu ?? 0) * (activeEvent?.severity ?? 0)
   );
-  const unmitigatedLineStopCost = Math.round(
-    exposedCapacityTeu * (activeEvent?.estimated_duration_days ?? 3) * 2500
-  );
-  const actualCost = plan?.objective_cost ?? 0;
-  const estimatedSavings = Math.max(0, unmitigatedLineStopCost - actualCost);
   const isEventMitigated = activeEvent?.status === "MITIGATED";
 
   const handleConfirmEdit = () => {
@@ -176,12 +171,11 @@ export function OptimizationView({
           status="info"
           trend="up"
           subtitle={`Engine: ${plan?.solver_engine ?? "OR-Tools / HiGHS"}`}
-          sparklineData={[520000, 480000, 450000, 410000, plan?.objective_cost ?? 395000]}
         />
 
         <KpiCard
           title="Unmet Demand"
-          value={plan ? `${plan.unmet_demand_teu.toFixed(1)} TEU` : "0.0 TEU"}
+          value={plan ? `${plan.unmet_demand_teu.toFixed(1)} TEU` : "—"}
           comparison={
             plan && plan.unmet_demand_teu <= 0.01 ? "Zero Breach" : "Bottleneck"
           }
@@ -190,7 +184,6 @@ export function OptimizationView({
           }
           trend={plan && plan.unmet_demand_teu <= 0.01 ? "up" : "down"}
           subtitle="Full demand conservation"
-          sparklineData={[120, 80, 45, 10, 0]}
         />
 
         <KpiCard
@@ -199,18 +192,16 @@ export function OptimizationView({
           comparison={`Road: ${roadPct}%`}
           status="info"
           trend="up"
-          subtitle="Monsoon congestion bypass"
-          sparklineData={[32, 40, 48, 55, railPct]}
+          subtitle="Share of planned TEU on rail"
         />
 
         <KpiCard
           title="L1–L3 Verifier Gate"
-          value={verif ? verif.overall_verdict : "PASS"}
-          comparison={`${allChecks.length || 7} Assertions`}
+          value={verif ? verif.overall_verdict : "—"}
+          comparison={`${allChecks.length} assertions`}
           status={verif?.passed ? "healthy" : "critical"}
           trend="up"
           subtitle="Dual-solver < 0.1% gap verified"
-          sparklineData={[1, 1, 1, 1, 1]}
         />
       </div>
 
@@ -368,7 +359,7 @@ export function OptimizationView({
               type="button"
               onClick={onRunOptimization}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#101C2C] hover:bg-slate-800 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B1B18] hover:bg-slate-800 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>{busy ? "Solving..." : "Solve Optimal Flow Allocation"}</span>
@@ -492,19 +483,13 @@ export function OptimizationView({
                   <div className="flex justify-between">
                     <span className="text-light-text-secondary dark:text-dark-text-secondary">Event Duration:</span>
                     <span className="font-mono text-light-text-primary dark:text-dark-text-primary">
-                      {(activeEvent?.estimated_duration_days ?? 4.0).toFixed(1)} Days
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-light-text-secondary dark:text-dark-text-secondary">Estimated Line-Stop Exposure:</span>
-                    <span className="font-mono text-rose-600 dark:text-rose-400 font-bold">
-                      ${unmitigatedLineStopCost.toLocaleString()}
+                      {activeEvent ? `${activeEvent.estimated_duration_days.toFixed(1)} Days` : "—"}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-light-text-secondary dark:text-dark-text-secondary">Node Severity Shock:</span>
                     <span className="font-mono text-amber-600 dark:text-amber-400">
-                      {Math.round((activeEvent?.severity ?? 0.65) * 100)}% capacity loss
+                      {activeEvent ? `${Math.round(activeEvent.severity * 100)}% capacity loss` : "—"}
                     </span>
                   </div>
                 </div>
@@ -543,12 +528,6 @@ export function OptimizationView({
                         : "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-light-text-secondary dark:text-dark-text-secondary">Net Avoided Exposure:</span>
-                    <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">
-                      {plan ? `$${estimatedSavings.toLocaleString()} protected` : "—"}
-                    </span>
-                  </div>
                 </div>
               </div>
             </div>
@@ -584,7 +563,7 @@ export function OptimizationView({
                       <div className="flex justify-between">
                         <span className="text-light-text-secondary dark:text-dark-text-secondary">Expected Cost:</span>
                         <span className="font-mono font-bold">
-                          ${(detBaselinePlan?.objective_cost ?? 348200).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          {detBaselinePlan ? `$${detBaselinePlan.objective_cost.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "—"}
                         </span>
                       </div>
                       <div className="flex justify-between">
@@ -598,7 +577,7 @@ export function OptimizationView({
                         <span className="font-mono">
                           {detBaselinePlan
                             ? `${Math.round((detBaselinePlan.mode_split?.INTERMODAL_RAIL ?? 0) * 100)}%`
-                            : "34.0%"}
+                            : "—"}
                         </span>
                       </div>
                       <div className="flex justify-between"><span className="text-light-text-secondary dark:text-dark-text-secondary">Line-Stop Vulnerability:</span><span className="font-mono text-google-red font-bold">Unhedged Tail</span></div>
@@ -608,13 +587,13 @@ export function OptimizationView({
                       <div className="flex justify-between">
                         <span className="text-light-text-secondary dark:text-dark-text-secondary">Objective Cost:</span>
                         <span className="font-mono font-bold">
-                          ${(plan?.objective_cost ?? 392450).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          {plan ? `$${plan.objective_cost.toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "—"}
                         </span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-light-text-secondary dark:text-dark-text-secondary">CVaR Tail Cost:</span>
                         <span className="font-mono text-google-green font-bold">
-                          ${(plan?.cvar_cost ?? plan?.objective_cost ?? 412000).toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                          {plan ? `$${(plan.cvar_cost ?? plan.objective_cost).toLocaleString(undefined, { maximumFractionDigits: 0 })}` : "—"}
                         </span>
                       </div>
                       <div className="flex justify-between"><span className="text-light-text-secondary dark:text-dark-text-secondary">Rail Allocation:</span><span className="font-mono text-google-blue font-bold">{railPct}%</span></div>

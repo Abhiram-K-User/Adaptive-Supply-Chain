@@ -93,6 +93,12 @@ export function NetworkView({
     );
   }, [baseEdges, selectedNodeId]);
 
+  const ports = entities.filter((e) => e.entity_type === "PORT");
+  const gatewayTeu = ports.reduce((s, e) => s + (e.daily_capacity_teu ?? e.capacity_teu_per_day ?? 0), 0);
+  const portStates = new Set(ports.map((e) => e.region).filter(Boolean)).size;
+  const plantDemandTeu = entities
+    .filter((e) => e.entity_type === "PLANT")
+    .reduce((s, e) => s + (e.daily_demand_teu ?? 0), 0);
   const roadCount = baseEdges.filter((e) => e.mode === "ROAD").length;
   const railCount = baseEdges.filter(
     (e) => e.mode.includes("RAIL") || e.mode.includes("INTERMODAL")
@@ -109,7 +115,6 @@ export function NetworkView({
           status="info"
           trend="up"
           subtitle={`${entityCounts["PLANT"] || 0} Plants • ${entityCounts["ICD"] || 0} ICDs`}
-          sparklineData={[23, 42, 75, 100, entities.length]}
         />
 
         <KpiCard
@@ -119,29 +124,26 @@ export function NetworkView({
           status="healthy"
           trend="up"
           subtitle={`${roadCount} Road corridors & expressways`}
-          sparklineData={[42, 90, 180, 290, baseEdges.length]}
         />
 
         <KpiCard
-          title="Gateway Capacity"
-          value="29,500"
+          title="Gateway Throughput"
+          value={Math.round(gatewayTeu).toLocaleString()}
           unit="TEU/d"
-          comparison="8 Maritime Ports"
+          comparison={`${entityCounts["PORT"] || 0} container ports`}
           status="healthy"
-          trend="up"
-          subtitle="Gateways across 4 southern states"
-          sparklineData={[24000, 26000, 27500, 29500]}
+          trend="neutral"
+          subtitle={`Published FY2025-26 TEU / 365 · ${portStates} states`}
         />
 
         <KpiCard
-          title="Plant JIT Demand"
-          value="12,470"
+          title="Plant Inbound Demand"
+          value={Math.round(plantDemandTeu).toLocaleString()}
           unit="TEU/d"
-          comparison="30 Facilities"
+          comparison={`${entityCounts["PLANT"] || 0} assembly plants`}
           status="info"
           trend="neutral"
-          subtitle="Assembly & OEM automotive clusters"
-          sparklineData={[10500, 11200, 11900, 12470]}
+          subtitle="Cited capacity × TEU-per-vehicle parameter"
         />
       </div>
 

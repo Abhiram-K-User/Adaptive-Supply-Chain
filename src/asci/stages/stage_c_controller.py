@@ -87,8 +87,11 @@ class StageCController:
         policy: MaskedMLPPolicy | None = None,
     ) -> None:
         self.registry = registry or get_canonical_registry()
-        self.vector_store = vector_store or SemanticVectorStore(registry=self.registry)
-        self.timeseries_store = timeseries_store or TimeSeriesStore(registry=self.registry)
+        # `is None` checks: an empty vector store defines __len__ == 0 and would otherwise be replaced.
+        self.vector_store = vector_store if vector_store is not None else SemanticVectorStore(registry=self.registry)
+        self.timeseries_store = (
+            timeseries_store if timeseries_store is not None else TimeSeriesStore(registry=self.registry)
+        )
         self.decision_store = decision_store
         self.policy = policy
 

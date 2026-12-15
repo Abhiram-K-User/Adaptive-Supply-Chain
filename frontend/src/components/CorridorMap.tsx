@@ -238,8 +238,8 @@ export function CorridorMap({
 
     if (!leafletMapRef.current) {
       const map = L.map(container, {
-        center: [12.1, 78.6],
-        zoom: 6,
+        center: [21.5, 78.5],
+        zoom: 5,
         minZoom: 4,
         maxZoom: 14,
         zoomControl: true,
@@ -259,14 +259,14 @@ export function CorridorMap({
 
     if (tileStyle === "dark") {
       L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
         {
           maxZoom: 16,
-          attribution: "Tiles &copy; Esri — Dark Gray Canvas",
+          attribution: "Tiles &copy; Esri — Light Gray Canvas",
         }
       ).addTo(baseGroup);
       L.tileLayer(
-        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
         {
           maxZoom: 16,
         }
@@ -302,18 +302,18 @@ export function CorridorMap({
       const isRail = String(edge.data.mode || "").toUpperCase().includes("RAIL");
       const disrupted = Number(edge.data.capacity_multiplier ?? 1) < 0.99;
 
-      let color = "#475569";
+      let color = "#6B665A";
       let weight = 1.3;
       let opacity = 0.42;
       let dashArray: string | undefined = undefined;
 
       if (flow > 0) {
-        color = isRail ? "#c084fc" : "#38bdf8";
+        color = isRail ? "#A87545" : "#2F5F8A";
         weight = Math.min(7, Math.max(2.8, 2.2 + flow / 700));
         opacity = 0.92;
         dashArray = isRail ? "7 5" : undefined;
       } else if (disrupted) {
-        color = "#f59e0b";
+        color = "#B7811A";
         weight = 2.0;
         opacity = 0.72;
         dashArray = "4 4";
@@ -359,36 +359,36 @@ export function CorridorMap({
     // Draw nodes on top
     for (const node of filteredNodes) {
       const d = node.data;
-      let fill = "#64748b";
+      let fill = "#7C776A";
       let radius = 4.5;
-      let stroke = "#080d19";
+      let stroke = "#FBFAF6";
       let strokeWeight = 1.5;
 
       if (d.entity_type === "PORT") {
-        fill = "#38bdf8";
+        fill = "#2F5F8A";
         radius = 7.5;
       } else if (d.entity_type === "PLANT") {
-        fill = "#10b981";
+        fill = "#2F7A4D";
         radius = 6.5;
       } else if (d.entity_type === "ICD" || d.entity_type === "CFS") {
-        fill = "#a855f7";
+        fill = "#8A5A2B";
         radius = 5.5;
       }
 
       if (d.status === "RESTRICTED") {
-        fill = "#f59e0b";
+        fill = "#B7811A";
         radius = 9;
-        stroke = "#fef3c7";
+        stroke = "#F6EBCF";
         strokeWeight = 2.5;
       } else if (d.status === "DISRUPTED") {
-        fill = "#ef4444";
+        fill = "#B4432E";
         radius = 10.5;
-        stroke = "#fee2e2";
+        stroke = "#F6E3DC";
         strokeWeight = 3;
       } else if (d.status === "MITIGATED") {
-        fill = "#10b981";
+        fill = "#2F7A4D";
         radius = 9;
-        stroke = "#d1fae5";
+        stroke = "#E0EEDF";
         strokeWeight = 2.5;
       }
 
@@ -512,68 +512,68 @@ export function CorridorMap({
           selector: "node",
           style: {
             label: "data(shortLabel)",
-            color: "#e2e8f0",
+            color: "#1B1B18",
             "font-size": 9,
             "font-weight": 600,
             "text-valign": "bottom",
             "text-margin-y": 4,
             "text-outline-width": 2,
-            "text-outline-color": "#080d19",
+            "text-outline-color": "#FBFAF6",
             width: 14,
             height: 14,
-            "background-color": "#64748b",
+            "background-color": "#7C776A",
             "border-width": 1.5,
-            "border-color": "#080d19",
+            "border-color": "#FBFAF6",
           },
         },
         {
           selector: 'node[entity_type="PORT"]',
-          style: { "background-color": "#38bdf8", width: 20, height: 20, shape: "diamond" },
+          style: { "background-color": "#2F5F8A", width: 20, height: 20, shape: "diamond" },
         },
         {
           selector: 'node[entity_type="PLANT"]',
-          style: { "background-color": "#10b981", width: 17, height: 17 },
+          style: { "background-color": "#2F7A4D", width: 17, height: 17 },
         },
         {
           selector: 'node[entity_type="ICD"], node[entity_type="CFS"]',
-          style: { "background-color": "#a855f7", width: 13, height: 13 },
+          style: { "background-color": "#8A5A2B", width: 13, height: 13 },
         },
         {
           selector: 'node[status="RESTRICTED"]',
           style: {
-            "background-color": "#f59e0b",
+            "background-color": "#B7811A",
             width: 24,
             height: 24,
             "border-width": 2.5,
-            "border-color": "#fef3c7",
+            "border-color": "#F6EBCF",
           },
         },
         {
           selector: 'node[status="DISRUPTED"]',
           style: {
-            "background-color": "#ef4444",
+            "background-color": "#B4432E",
             width: 26,
             height: 26,
             "border-width": 3,
-            "border-color": "#fee2e2",
+            "border-color": "#F6E3DC",
           },
         },
         {
           selector: 'node[status="MITIGATED"]',
           style: {
-            "background-color": "#10b981",
+            "background-color": "#2F7A4D",
             width: 24,
             height: 24,
             "border-width": 2.5,
-            "border-color": "#d1fae5",
+            "border-color": "#E0EEDF",
           },
         },
         {
           selector: "edge",
           style: {
             width: 1.1,
-            "line-color": "#334155",
-            "target-arrow-color": "#334155",
+            "line-color": "#57534A",
+            "target-arrow-color": "#57534A",
             "target-arrow-shape": "triangle",
             "arrow-scale": 0.65,
             "curve-style": "bezier",
@@ -584,8 +584,8 @@ export function CorridorMap({
           selector: 'edge[hasFlow="yes"]',
           style: {
             width: 3.4,
-            "line-color": "#38bdf8",
-            "target-arrow-color": "#38bdf8",
+            "line-color": "#2F5F8A",
+            "target-arrow-color": "#2F5F8A",
             opacity: 0.96,
             "z-index": 20,
           },
@@ -594,8 +594,8 @@ export function CorridorMap({
           selector: 'edge[hasFlow="yes"][isRail="yes"]',
           style: {
             width: 4.0,
-            "line-color": "#c084fc",
-            "target-arrow-color": "#c084fc",
+            "line-color": "#A87545",
+            "target-arrow-color": "#A87545",
             "line-style": "dashed",
             opacity: 0.98,
             "z-index": 25,
@@ -640,27 +640,10 @@ export function CorridorMap({
         );
         leafletMapRef.current.fitBounds(bounds.pad(0.14));
       } else {
-        leafletMapRef.current.setView([12.1, 78.6], 6);
+        leafletMapRef.current.setView([21.5, 78.5], 5);
       }
     } else {
       cyRef.current?.fit(undefined, 36);
-    }
-  };
-
-  const zoomChennaiHub = () => {
-    if (viewMode === "india_map" && leafletMapRef.current) {
-      leafletMapRef.current.setView([13.08, 80.05], 9.5);
-    } else if (cyRef.current) {
-      const targets = cyRef.current.nodes().filter((n) => {
-        const id = String(n.data("id") || "");
-        return (
-          id.includes("CHENNAI") ||
-          id.includes("KAMARAJAR") ||
-          id.includes("SRIPERUMBUDUR") ||
-          id.includes("ORAGADAM")
-        );
-      });
-      cyRef.current.fit(targets.length > 0 ? targets : undefined, 48);
     }
   };
 
@@ -741,7 +724,7 @@ export function CorridorMap({
               }
               className="rounded-md border border-light-border bg-white px-2 py-1 text-[11px] font-semibold text-light-text-secondary hover:text-light-text-primary hover:border-google-blue/40 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary dark:hover:text-dark-text-primary dark:hover:border-google-blue/40 transition"
             >
-              {tileStyle === "dark" ? "Dark Tiles" : "Street Tiles"}
+              {tileStyle === "dark" ? "Canvas Tiles" : "Street Tiles"}
             </button>
           )}
 
@@ -774,14 +757,7 @@ export function CorridorMap({
             className="inline-flex items-center gap-1 rounded-md border border-light-border bg-white px-2 py-1 text-[11px] font-semibold text-light-text-secondary hover:text-light-text-primary hover:border-google-blue/40 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary dark:hover:text-dark-text-primary transition"
           >
             <Maximize2 className="h-3 w-3" />
-            South India
-          </button>
-          <button
-            type="button"
-            onClick={zoomChennaiHub}
-            className="inline-flex items-center gap-1 rounded-md border border-light-border bg-white px-2 py-1 text-[11px] font-semibold text-light-text-secondary hover:text-light-text-primary hover:border-google-blue/40 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary dark:hover:text-dark-text-primary transition"
-          >
-            Chennai Hub
+            Fit network
           </button>
           <button
             type="button"
@@ -805,7 +781,7 @@ export function CorridorMap({
         ) : (
           <div
             ref={cyContainerRef}
-            className="h-[430px] w-full bg-[radial-gradient(circle_at_top,#14203b_0%,#070c17_75%)]"
+            className="h-[430px] w-full bg-[#EFEBE1]"
           />
         )}
 
@@ -862,7 +838,7 @@ export function CorridorMap({
           <span className="h-2.5 w-2.5 rounded-full bg-google-green" /> Assembly Plant
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#8E24AA]" /> ICD / CFS
+          <span className="h-2.5 w-2.5 rounded-full bg-[#8A5A2B]" /> ICD / CFS
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="h-2.5 w-2.5 rounded-full bg-google-yellow" /> Restricted (&lt;90%)
@@ -874,7 +850,7 @@ export function CorridorMap({
           <span className="h-0.5 w-4 bg-google-blue" /> Road Flow
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 border-t-2 border-dashed border-[#8E24AA]" /> Intermodal Rail Flow
+          <span className="h-0.5 w-4 border-t-2 border-dashed border-[#8A5A2B]" /> Intermodal Rail Flow
         </span>
         <span className="ml-auto text-[10px] text-light-text-muted dark:text-dark-text-muted">Click any marker or route to inspect</span>
       </div>

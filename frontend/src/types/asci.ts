@@ -65,9 +65,96 @@ export interface CanonicalEntity {
   latitude: number;
   longitude: number;
   aliases?: string[];
+  /** @deprecated legacy field name; the API returns capacity_teu_per_day */
   daily_capacity_teu?: number | null;
+  capacity_teu_per_day?: number | null;
   daily_demand_teu?: number | null;
   days_of_cover?: number | null;
+  metadata?: Record<string, unknown>;
+}
+
+export interface RouteDisruption {
+  kind: "EVENT" | "WEATHER" | "PORT_ACTIVITY";
+  at: string;
+  at_name: string;
+  severity: number;
+  title: string;
+  source: string;
+  url: string | null;
+  event_id?: string;
+  event_type?: string;
+  duration_days?: number;
+}
+
+export interface RouteOption {
+  nodes: { id: string; name: string; type: string; region: string }[];
+  legs: { from: string; to: string; mode: string; distance_km: number; transit_time_hrs: number; cost_usd_per_teu: number }[];
+  modes: string[];
+  distance_km: number;
+  transit_time_hrs: number;
+  cost_usd_per_teu: number;
+  status: "CLEAR" | "WATCH" | "DISRUPTED" | "SEVERE";
+  worst_severity: number;
+  disruptions: RouteDisruption[];
+}
+
+export interface RoutesResponse {
+  source: { id: string; name: string; region: string; type: string };
+  destination: { id: string; name: string; region: string; type: string };
+  route_count: number;
+  routes: RouteOption[];
+  feeds_last_polled_at: string | null;
+  basis: string;
+}
+
+export interface PortActivitySeriesPoint {
+  date: string;
+  calls: number;
+}
+
+export interface PortActivityRow {
+  id: string;
+  name: string;
+  region: string;
+  annual_teu: number | null;
+  capacity_teu_per_day: number | null;
+  capacity_basis: string | null;
+  baseline_daily_calls: number | null;
+  series: PortActivitySeriesPoint[];
+  latest_date: string | null;
+  latest_calls: number | null;
+  z_score: number | null;
+  drop_ratio: number | null;
+}
+
+export interface PortActivityResponse {
+  source: string;
+  source_url: string;
+  fetched_at: string | null;
+  error: string | null;
+  ports: PortActivityRow[];
+  network_daily: { date: string; calls: number; baseline: number }[];
+}
+
+export interface DataCitation {
+  title: string;
+  url: string;
+}
+
+export interface ModelParameter {
+  value: number;
+  unit: string;
+  basis: string;
+}
+
+export interface DataSourcesResponse {
+  network_scale: string;
+  built_at?: string;
+  citations: Record<string, DataCitation>;
+  model_parameters: Record<string, ModelParameter>;
+  derived_constants?: Record<string, number>;
+  fx?: { usd_inr: number; date: string };
+  note?: string;
 }
 
 export interface NetworkEdgeSummary {
@@ -76,6 +163,9 @@ export interface NetworkEdgeSummary {
   target: string;
   mode: "ROAD" | "RAIL" | "INTERMODAL_RAIL" | string;
   distance_km: number;
+  transit_time_hrs?: number;
+  capacity_teu_per_day?: number;
+  base_cost_per_teu?: number;
 }
 
 export interface NetworkSummaryResponse {
@@ -444,6 +534,7 @@ export interface RealizedOutcomeResponse {
 }
 
 export type ActiveWorkspaceTab =
+  | "routes"
   | "overview"
   | "network"
   | "inventory"

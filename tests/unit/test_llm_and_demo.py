@@ -225,7 +225,8 @@ def test_stage_e_and_api_demo_with_live_mock_llm(registry):
     ui_resp = client.get("/")
     assert ui_resp.status_code == 200
     html = ui_resp.text
-    react_shell = "Adaptive Supply Chain Intelligence" in html and "/assets/" in html
+    # Check the shell's structure, not page copy, so UI title/branding changes don't break this test.
+    react_shell = 'id="root"' in html and "/assets/" in html
     legacy_shell = "ASCI v2.0" in html and "cytoscape" in html.lower()
     assert react_shell or legacy_shell
 
@@ -398,7 +399,8 @@ def test_live_feeds_endpoints_with_mocked_http(monkeypatch):
     assert by_source["GDACS Disasters"] == "live"
     assert by_source["GDELT / India News RSS"] == "live_rss"
     assert by_source["IMD / Open-Meteo Weather"] == "live"
-    assert by_source["IMF PortWatch AIS"] == "fallback"
+    # A failed live source is reported, never padded with bundled sample alerts.
+    assert by_source["IMF PortWatch AIS"] == "unavailable"
 
     status_resp = client.get("/feeds/status")
     assert status_resp.status_code == 200

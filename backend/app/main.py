@@ -23,7 +23,9 @@ from asci.api.main import create_app
 
 app = create_app(
     data_dir=os.environ.get("ASCI_DATA_DIR"),
-    network_scale=os.environ.get("ASCI_NETWORK_SCALE", "v1_corridor"),
+    # The served platform runs on the national network built from public data.
+    # v0_core / v1_corridor remain available for the benchmark suites.
+    network_scale=os.environ.get("ASCI_NETWORK_SCALE", "v2_india"),
 )
 
 if __name__ == "__main__":

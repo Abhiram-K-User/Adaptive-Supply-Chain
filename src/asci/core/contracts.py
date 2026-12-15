@@ -64,9 +64,12 @@ class PipelineConfig(BaseModel):
         default=2,
         description="Propagation model tier: 1=BFS hop-decay, 2=dynamic BPR load redistribution",
     )
-    network_scale: Literal["v0_core", "v1_corridor"] = Field(
+    network_scale: Literal["v0_core", "v1_corridor", "v2_india"] = Field(
         default="v0_core",
-        description="Corridor seed topology scale: 23-node Gate G0/G1 core or 100-150 node Gate G2 graph",
+        description=(
+            "Seed topology: v0_core / v1_corridor are the synthetic South India benchmark graphs; "
+            "v2_india is the national network built from public data (scripts/build_india_network.py)"
+        ),
     )
     line_stop_penalty_per_day: float = Field(
         default=25000.0,

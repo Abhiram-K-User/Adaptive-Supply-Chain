@@ -153,7 +153,6 @@ export function RiskView({
           status={activeEvents.length === 0 ? "healthy" : criticalEvents.length > 0 ? "critical" : "warning"}
           trend={activeEvents.length === 0 ? "up" : "down"}
           subtitle="Grounded in SQLite EventStore"
-          sparklineData={[1, 2, 3, Math.max(1, activeEvents.length), activeEvents.length]}
         />
 
         <KpiCard
@@ -163,7 +162,6 @@ export function RiskView({
           status="healthy"
           trend="up"
           subtitle="Multi-feed corroboration score"
-          sparklineData={[82, 85, 87, 89, Math.round(avgConfidence * 100)]}
         />
 
         <KpiCard
@@ -183,7 +181,6 @@ export function RiskView({
           }
           trend="down"
           subtitle="Ports under cyclone watch"
-          sparklineData={[0, 1, 2, 1, 2]}
         />
 
         <KpiCard
@@ -193,7 +190,6 @@ export function RiskView({
           status="info"
           trend="up"
           subtitle="Real-time multi-modal feeds"
-          sparklineData={[3, 4, 4, 4, 4]}
         />
       </div>
 
@@ -242,7 +238,7 @@ export function RiskView({
                         : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
                     }`}
                   >
-                    {isLive ? "LIVE" : "FALLBACK"}
+                    {isLive ? "LIVE" : src.fetch_mode === "unavailable" ? "OFFLINE" : "FALLBACK"}
                   </span>
                 </div>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-light-text-secondary dark:text-dark-text-secondary">
@@ -386,7 +382,7 @@ export function RiskView({
                           type="button"
                           onClick={() => onSelectEventAndPlan(ev.event_id)}
                           disabled={busy}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#101C2C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#1B1B18] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
                         >
                           {busy && isSelected ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -530,8 +526,8 @@ export function RiskView({
             </p>
           </div>
 
-          {/* Quick Scenario Buttons */}
-          <div>
+          {/* Quick Scenario Buttons (none ship: events come from live feeds or pasted reports) */}
+          <div className={SCENARIO_PRESETS.length === 0 ? "hidden" : undefined}>
             <div className="text-[10px] font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted mb-1.5">
               Quick Test Presets
             </div>
@@ -566,6 +562,7 @@ export function RiskView({
               <input
                 type="text"
                 value={controls.headline}
+                placeholder="Paste the headline of a real report (news, port notice, IMD bulletin)"
                 onChange={(e) => onChangeControls({ headline: e.target.value })}
                 className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:border-teal-500 focus:bg-white focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-accent-cyan dark:focus:bg-dark-card"
               />
@@ -578,6 +575,7 @@ export function RiskView({
               <textarea
                 rows={3}
                 value={controls.rawText}
+                placeholder="Paste the report text. It must name a port, ICD or plant on the network."
                 onChange={(e) => onChangeControls({ rawText: e.target.value })}
                 className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:border-teal-500 focus:bg-white focus:outline-none font-mono text-[11px] dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-accent-cyan dark:focus:bg-dark-card"
               />
@@ -629,7 +627,7 @@ export function RiskView({
               type="button"
               onClick={onIngestAndPlan}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Ingest Signal &amp; Run Optimization</span>

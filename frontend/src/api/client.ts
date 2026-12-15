@@ -1,5 +1,6 @@
 import type {
   CanonicalEntity,
+  DataSourcesResponse,
   DecisionRecord,
   DisruptionEvent,
   DisruptionEventType,
@@ -14,6 +15,8 @@ import type {
   NetworkSummaryResponse,
   OperatorTraceEntry,
   PlanResponse,
+  PortActivityResponse,
+  RoutesResponse,
   GeneratePlanPayload,
   RealizedOutcomePayload,
   RealizedOutcomeResponse,
@@ -101,6 +104,15 @@ export const asciApi = {
     }),
 
   getFeedsStatus: () => requestJson<FeedsStatusResponse>("/feeds/status"),
+
+  getPortActivity: (days = 30) => requestJson<PortActivityResponse>(`/ports/activity?days=${days}`),
+
+  getDataSources: () => requestJson<DataSourcesResponse>("/sources"),
+
+  findRoutes: (source: string, destination: string) =>
+    requestJson<RoutesResponse>(
+      `/routes?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}`
+    ),
 
   generatePlan: (eventId: string, payload: GeneratePlanPayload) =>
     requestJson<PlanResponse>(`/events/${encodeURIComponent(eventId)}/plan`, {

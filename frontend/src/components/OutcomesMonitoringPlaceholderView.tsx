@@ -101,7 +101,7 @@ export function OutcomesMonitoringPlaceholderView({
         {/* Loop L1 / POST /outcomes — REAL FORM */}
         <section className="rounded-xl border border-light-border dark:border-dark-border bg-light-card dark:bg-dark-card p-4">
           <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-primary">
               <Activity className="h-4 w-4 text-google-blue" />
               Loop L1: Realized Outcomes
             </h3>
@@ -217,10 +217,10 @@ export function OutcomesMonitoringPlaceholderView({
 
           {/* Result */}
           {result && (
-            <div className="mt-3 space-y-1.5 rounded-lg border border-light-border dark:border-dark-border bg-[#0a1122] p-3 text-[11px]">
+            <div className="mt-3 space-y-1.5 rounded-lg border border-light-border dark:border-dark-border bg-paper-sunk p-3 text-[11px]">
               <div className="flex justify-between">
                 <span className="text-slate-400">Realized Multiplier</span>
-                <span className="font-mono font-semibold text-slate-200">
+                <span className="font-mono font-semibold text-ink-primary">
                   {result.realized_multiplier.toFixed(2)}x&nbsp;
                   <span className="text-slate-400 font-normal">
                     ({result.baseline_teu.toLocaleString()} → {result.observed_teu.toLocaleString()} TEU)
@@ -234,7 +234,7 @@ export function OutcomesMonitoringPlaceholderView({
                   {result.deviation_pct.toFixed(1)}%
                 </span>
               </div>
-              <div className="mt-1.5 flex items-center gap-1.5 rounded bg-emerald-500/10 px-2 py-1 text-emerald-300">
+              <div className="mt-1.5 flex items-center gap-1.5 rounded bg-emerald-500/10 px-2 py-1 text-emerald-700">
                 <RefreshCcw className="h-3 w-3 flex-shrink-0" />
                 <span>Recovery curve updated</span>
               </div>
@@ -245,28 +245,28 @@ export function OutcomesMonitoringPlaceholderView({
         {/* Live Feed Scheduler */}
         <section className="rounded-xl border border-line bg-panel p-4">
           <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-primary">
               <Clock className="h-4 w-4 text-amber-400" />
               Scheduled Feed Worker
             </h3>
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-700">
               Phase 8 / M5
             </span>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">
-            Manual <code className="text-sky-300">POST /ingest/replay</code> polling for
+            Manual <code className="text-sky-700">POST /ingest/replay</code> polling for
             GDACS, GDELT/RSS, IMD, and PortWatch is live in the top bar. Automated cron/daemon
-            polling + stale event expiration (<code className="text-slate-300">expire_stale_events()</code>)
+            polling + stale event expiration (<code className="text-ink-secondary">expire_stale_events()</code>)
             is scheduled for Phase 8.
           </p>
-          <div className="mt-3 space-y-1.5 rounded-lg border border-line bg-[#0a1122] p-3 text-[11px]">
+          <div className="mt-3 space-y-1.5 rounded-lg border border-line bg-paper-sunk p-3 text-[11px]">
             <div className="flex justify-between">
               <span className="text-slate-400">GDACS / GDELT / IMD / PortWatch</span>
-              <span className="text-emerald-300">Manual Poll Live</span>
+              <span className="text-emerald-700">Manual Poll Live</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-400">Background Scheduler Worker</span>
-              <span className="text-amber-300">Planned</span>
+              <span className="text-amber-700">Planned</span>
             </div>
           </div>
         </section>
@@ -274,36 +274,36 @@ export function OutcomesMonitoringPlaceholderView({
         {/* Suites S2-S6 Backtests */}
         <section className="rounded-xl border border-line bg-panel p-4">
           <div className="flex items-center justify-between">
-            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-200">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-ink-primary">
               <BarChart3 className="h-4 w-4 text-amber-400" />
               Benchmark Suites S1–S6
             </h3>
-            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+            <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] text-amber-700">
               Gate G3 / G5
             </span>
           </div>
           <p className="mt-2 text-xs leading-relaxed text-slate-400">
-            <code className="text-emerald-300">Suite S1</code> (statistical solver/CVaR
+            <code className="text-emerald-700">Suite S1</code> (statistical solver/CVaR
             parity across v0_core &amp; v1_corridor) is implemented in{" "}
-            <code className="text-slate-300">scripts/run_suite_s1.py</code>. Suites S2–S6
+            <code className="text-ink-secondary">scripts/run_suite_s1.py</code>. Suites S2–S6
             are queued:
           </p>
-          <ul className="mt-3 space-y-1.5 rounded-lg border border-line bg-[#0a1122] p-3 text-[11px] text-slate-300">
+          <ul className="mt-3 space-y-1.5 rounded-lg border border-line bg-paper-sunk p-3 text-[11px] text-ink-secondary">
             <li className="flex justify-between">
               <span>S1: Core Solver &amp; v1 Scale</span>
-              <span className="font-mono text-emerald-300">PASS (CLI)</span>
+              <span className="font-mono text-emerald-700">PASS (CLI)</span>
             </li>
             <li className="flex justify-between">
               <span>S3: Prompt-Injection Red-Team</span>
-              <span className="font-mono text-amber-300">Placeholder</span>
+              <span className="font-mono text-amber-700">Placeholder</span>
             </li>
             <li className="flex justify-between">
               <span>S4: Randomized Fault Runner</span>
-              <span className="font-mono text-amber-300">Placeholder</span>
+              <span className="font-mono text-amber-700">Placeholder</span>
             </li>
             <li className="flex justify-between">
               <span>S6: Cyclone Michaung Backtest</span>
-              <span className="font-mono text-amber-300">Placeholder</span>
+              <span className="font-mono text-amber-700">Placeholder</span>
             </li>
           </ul>
         </section>

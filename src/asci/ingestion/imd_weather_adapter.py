@@ -42,9 +42,20 @@ class IMDWeatherAdapter:
         self,
         fallback_path: str | Path | None = None,
         timeout_sec: float | None = None,
+        registry: Any | None = None,
     ) -> None:
         self.fallback_path = (
             Path(fallback_path) if fallback_path else default_feeds_dir() / "imd_bulletins_sample.json"
+        )
+        # Monitor every network node when a registry is supplied; the fixed hub list is the legacy default.
+        self.hubs: tuple[dict[str, Any], ...] = (
+            tuple(
+                {"entity_id": e.id, "name": e.name, "region": e.region, "lat": e.latitude,
+                 "lon": e.longitude, "is_port": e.entity_type.value == "PORT"}
+                for e in sorted(registry.all_entities().values(), key=lambda x: x.id)
+            )
+            if registry is not None
+            else DEFAULT_WEATHER_HUBS
         )
         env_timeout = os.environ.get("ASCI_FEED_TIMEOUT_SECONDS")
         self.timeout_sec = (
@@ -58,7 +69,7 @@ class IMDWeatherAdapter:
         self.last_fetched_at: str | None = None
         self.last_telemetry: list[dict[str, Any]] = []
 
-    def fetch(self, use_fallback: bool = True) -> list[RawSignal]:
+    def fetch(self, use_fallback: bool = True, *, allow_fallback: bool = True) -> list[RawSignal]:
         """Fetch live South India corridor weather (Open-Meteo) or load fallback IMD sample archive."""
         self.last_error = None
         if not use_fallback:
@@ -70,6 +81,10 @@ class IMDWeatherAdapter:
                 return self.parse_bulletins(live_bulletins)
             except (httpx.HTTPError, ValueError, KeyError, IndexError) as exc:
                 self.last_error = f"{type(exc).__name__}: {exc}"
+                if not allow_fallback:
+                    self.last_fetch_mode = "unavailable"
+                    self.last_fetched_at = datetime.now(UTC).isoformat()
+                    return []
 
         self.last_fetch_mode = "fallback"
         if not self.fallback_path.exists():
@@ -80,9 +95,9 @@ class IMDWeatherAdapter:
         return self.parse_bulletins(payload.get("bulletins", []))
 
     def _fetch_live_open_meteo(self) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Query live weather forecasts across key South India ports & junctions."""
-        lats = ",".join(str(hub["lat"]) for hub in DEFAULT_WEATHER_HUBS)
-        lons = ",".join(str(hub["lon"]) for hub in DEFAULT_WEATHER_HUBS)
+        """Query live Open-Meteo forecasts at every monitored network node."""
+        lats = ",".join(str(hub["lat"]) for hub in self.hubs)
+        lons = ",".join(str(hub["lon"]) for hub in self.hubs)
         resp = httpx.get(
             self.weather_url,
             params={
@@ -103,7 +118,7 @@ class IMDWeatherAdapter:
         bulletins: list[dict[str, Any]] = []
         now_iso = datetime.now(UTC).isoformat()
 
-        for hub, item in zip(DEFAULT_WEATHER_HUBS, rows, strict=False):
+        for hub, item in zip(self.hubs, rows, strict=False):
             daily = item.get("daily", {}) if isinstance(item, dict) else {}
             rain_list = daily.get("precipitation_sum") or [0.0]
             wind_list = daily.get("wind_speed_10m_max") or [0.0]

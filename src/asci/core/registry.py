@@ -195,11 +195,10 @@ class CanonicalEntityRegistry:
         network_scale: str = "v0_core",
     ) -> CanonicalEntityRegistry:
         """Load registry from JSON seed file for the requested network scale."""
-        filename = (
-            "corridor_registry_v1.json"
-            if network_scale == "v1_corridor"
-            else "corridor_registry.json"
-        )
+        filename = {
+            "v1_corridor": "corridor_registry_v1.json",
+            "v2_india": "india_registry.json",
+        }.get(network_scale, "corridor_registry.json")
         if seed_path is None:
             candidate = Path(__file__).resolve().parents[3] / "data" / "seeds" / filename
             if not candidate.exists():
@@ -371,6 +370,13 @@ class CanonicalEntityRegistry:
                         if prev is None or candidate.score > prev[0].score:
                             best_by_entity[entity_id] = (candidate, idx)
 
+        # When the text names an entity exactly, near-miss fuzzy hits are usually look-alike names
+        # ("Mundra port" vs "Madras Port"); keep fuzzy matches only if they are very close.
+        if any(m.method in ("EXACT", "ALIAS") for m, _ in best_by_entity.values()):
+            best_by_entity = {
+                eid: item for eid, item in best_by_entity.items()
+                if item[0].method != "FUZZY" or item[0].score >= 0.92
+            }
         ranked = sorted(
             best_by_entity.values(),
             key=lambda item: (-item[0].score, item[1], item[0].entity.id),

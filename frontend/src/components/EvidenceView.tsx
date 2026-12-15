@@ -96,7 +96,7 @@ export function EvidenceView({ sessionEvidence }: EvidenceViewProps) {
               type="text"
               value={entityId}
               onChange={(e) => setEntityId(e.target.value)}
-              placeholder="Entity ID (e.g. PORT_CHENNAI)"
+              placeholder="Entity ID (e.g. PORT_JNPA)"
               className="rounded-lg border border-light-border bg-light-surface-subtle px-3 py-1.5 font-mono text-xs text-light-text-primary focus:border-teal-500 focus:bg-white focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-accent-cyan"
             />
             <select
@@ -112,7 +112,7 @@ export function EvidenceView({ sessionEvidence }: EvidenceViewProps) {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#101C2C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{loading ? "Searching..." : "Vector Query"}</span>

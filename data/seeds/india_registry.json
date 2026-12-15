@@ -1,0 +1,1315 @@
+{
+  "version": "3.0.0",
+  "corridor": "India National Automotive Logistics Network",
+  "scale": "v2_india",
+  "built_at": "2026-12-11T17:43:52.401725+00:00",
+  "entities": [
+    {
+      "id": "PORT_JNPA",
+      "name": "Mumbai-Jawaharlal Nehru (Nhava Sheva)",
+      "entity_type": "PORT",
+      "aliases": [
+        "JNPA",
+        "JNPT",
+        "Nhava Sheva",
+        "Jawaharlal Nehru Port",
+        "Mumbai port",
+        "Navi Mumbai port"
+      ],
+      "latitude": 18.91732,
+      "longitude": 72.93965,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": 22383.6,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port776",
+        "portwatch_name": "Mumbai-Jawaharlal Nehru (Nhava Sheva)",
+        "locode": "IN BOM",
+        "annual_teu": 8170000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 2071,
+        "baseline_daily_vessel_calls": 24.619,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_MUNDRA",
+      "name": "Mundra",
+      "entity_type": "PORT",
+      "aliases": [
+        "Mundra",
+        "Mundra Port",
+        "Adani Mundra"
+      ],
+      "latitude": 22.76297,
+      "longitude": 69.62202,
+      "region": "Gujarat",
+      "capacity_teu_per_day": 23287.7,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port777",
+        "portwatch_name": "Mundra",
+        "locode": "IN MUN",
+        "annual_teu": 8500000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 1995,
+        "baseline_daily_vessel_calls": 10.488,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ],
+        "region_basis": "State of nearest located node (PORT_DEENDAYAL)"
+      }
+    },
+    {
+      "id": "PORT_DEENDAYAL",
+      "name": "Kandla",
+      "entity_type": "PORT",
+      "aliases": [
+        "Deendayal Port",
+        "Kandla",
+        "Kandla Port",
+        "Deendayal"
+      ],
+      "latitude": 23.00912,
+      "longitude": 70.21565,
+      "region": "Gujarat",
+      "capacity_teu_per_day": 1698.6,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port540",
+        "portwatch_name": "Kandla",
+        "locode": "IN IXY",
+        "annual_teu": 620000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 260,
+        "baseline_daily_vessel_calls": 8.131,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_VISAKHAPATNAM",
+      "name": "Visakhapatnam",
+      "entity_type": "PORT",
+      "aliases": [
+        "Visakhapatnam Port",
+        "Vizag port",
+        "Visakhapatnam",
+        "Vizag"
+      ],
+      "latitude": 17.65545,
+      "longitude": 83.23141,
+      "region": "Andhra Pradesh",
+      "capacity_teu_per_day": 708.0,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port1367",
+        "portwatch_name": "Visakhapatnam",
+        "locode": "IN VTZ",
+        "annual_teu": 258407,
+        "capacity_basis": "DERIVED: national FY2025-26 total 25.7M TEU minus published top-10 ports leaves 1.32M TEU, allocated by PortWatch container vessel-count share (0.196)",
+        "container_vessel_calls_portwatch": 231,
+        "baseline_daily_vessel_calls": 6.81,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "PIB_TEU_FY26",
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_CHENNAI",
+      "name": "Chennai (Madras)",
+      "entity_type": "PORT",
+      "aliases": [
+        "Chennai Port",
+        "Madras Port",
+        "Chennai Port Authority",
+        "Chennai Harbour"
+      ],
+      "latitude": 13.10047,
+      "longitude": 80.29425,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": 5232.9,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port235",
+        "portwatch_name": "Chennai (Madras)",
+        "locode": null,
+        "annual_teu": 1910000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 565,
+        "baseline_daily_vessel_calls": 4.405,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_HALDIA",
+      "name": "Haldia",
+      "entity_type": "PORT",
+      "aliases": [
+        "Haldia",
+        "Haldia Dock",
+        "Haldia Port"
+      ],
+      "latitude": 22.05779,
+      "longitude": 88.10419,
+      "region": "West Bengal",
+      "capacity_teu_per_day": 675.5,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port442",
+        "portwatch_name": "Haldia",
+        "locode": "IN HAL",
+        "annual_teu": 246575,
+        "capacity_basis": "DERIVED: SMP Kolkata FY2025-26 total 0.96M TEU split between Kolkata and Haldia docks by PortWatch container vessel counts (share 0.257)",
+        "container_vessel_calls_portwatch": 150,
+        "baseline_daily_vessel_calls": 5.405,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_KOLKATA",
+      "name": "Kolkata (Syama Prasad Mookerje Port)",
+      "entity_type": "PORT",
+      "aliases": [
+        "Kolkata Port",
+        "Syama Prasad Mookerjee Port",
+        "Kolkata Dock",
+        "SMP Kolkata"
+      ],
+      "latitude": 22.53574,
+      "longitude": 88.29958,
+      "region": "West Bengal",
+      "capacity_teu_per_day": 1954.6,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port207",
+        "portwatch_name": "Kolkata (Syama Prasad Mookerje Port)",
+        "locode": null,
+        "annual_teu": 713425,
+        "capacity_basis": "DERIVED: SMP Kolkata FY2025-26 total 0.96M TEU split between Kolkata and Haldia docks by PortWatch container vessel counts (share 0.743)",
+        "container_vessel_calls_portwatch": 434,
+        "baseline_daily_vessel_calls": 2.238,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_VOC",
+      "name": "Tuticorin",
+      "entity_type": "PORT",
+      "aliases": [
+        "Tuticorin",
+        "Thoothukudi",
+        "V.O. Chidambaranar Port",
+        "VOC Port",
+        "Tuticorin Port"
+      ],
+      "latitude": 8.76593,
+      "longitude": 78.1889,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": 2191.8,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port1331",
+        "portwatch_name": "Tuticorin",
+        "locode": "IN TUT",
+        "annual_teu": 800000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 460,
+        "baseline_daily_vessel_calls": 3.583,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_HAZIRA",
+      "name": "Hazira",
+      "entity_type": "PORT",
+      "aliases": [
+        "Hazira",
+        "Hazira Port",
+        "Adani Hazira"
+      ],
+      "latitude": 21.08674,
+      "longitude": 72.64626,
+      "region": "Gujarat",
+      "capacity_teu_per_day": 757.0,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port2039",
+        "portwatch_name": "Hazira",
+        "locode": "IN HZA",
+        "annual_teu": 276305,
+        "capacity_basis": "DERIVED: national FY2025-26 total 25.7M TEU minus published top-10 ports leaves 1.32M TEU, allocated by PortWatch container vessel-count share (0.209)",
+        "container_vessel_calls_portwatch": 247,
+        "baseline_daily_vessel_calls": 4.821,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "PIB_TEU_FY26",
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_NEW_MANGALORE",
+      "name": "New Mangalore",
+      "entity_type": "PORT",
+      "aliases": [
+        "New Mangalore Port",
+        "Mangaluru port",
+        "Panambur",
+        "NMPA"
+      ],
+      "latitude": 12.93776,
+      "longitude": 74.81888,
+      "region": "Karnataka",
+      "capacity_teu_per_day": 536.3,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port811",
+        "portwatch_name": "New Mangalore",
+        "locode": "IN NML",
+        "annual_teu": 195763,
+        "capacity_basis": "DERIVED: national FY2025-26 total 25.7M TEU minus published top-10 ports leaves 1.32M TEU, allocated by PortWatch container vessel-count share (0.148)",
+        "container_vessel_calls_portwatch": 175,
+        "baseline_daily_vessel_calls": 3.405,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "PIB_TEU_FY26",
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_COCHIN",
+      "name": "Cochin (Kochi)",
+      "entity_type": "PORT",
+      "aliases": [
+        "Cochin Port",
+        "Kochi port",
+        "Vallarpadam",
+        "ICTT Vallarpadam",
+        "Cochin"
+      ],
+      "latitude": 9.96935,
+      "longitude": 76.25922,
+      "region": "Kerala",
+      "capacity_teu_per_day": 2082.2,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port583",
+        "portwatch_name": "Cochin (Kochi)",
+        "locode": null,
+        "annual_teu": 760000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 487,
+        "baseline_daily_vessel_calls": 2.774,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_KRISHNAPATNAM",
+      "name": "Krishnapatnam Port",
+      "entity_type": "PORT",
+      "aliases": [
+        "Krishnapatnam",
+        "Krishnapatnam Port"
+      ],
+      "latitude": 14.26065,
+      "longitude": 80.11792,
+      "region": "Andhra Pradesh",
+      "capacity_teu_per_day": 401.5,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port599",
+        "portwatch_name": "Krishnapatnam Port",
+        "locode": "IN KRI",
+        "annual_teu": 146542,
+        "capacity_basis": "DERIVED: national FY2025-26 total 25.7M TEU minus published top-10 ports leaves 1.32M TEU, allocated by PortWatch container vessel-count share (0.111)",
+        "container_vessel_calls_portwatch": 131,
+        "baseline_daily_vessel_calls": 2.345,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "PIB_TEU_FY26",
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_PIPAVAV",
+      "name": "Pipavav Port",
+      "entity_type": "PORT",
+      "aliases": [
+        "Pipavav",
+        "Pipavav Port",
+        "APM Terminals Pipavav"
+      ],
+      "latitude": 20.90789,
+      "longitude": 71.46568,
+      "region": "Gujarat",
+      "capacity_teu_per_day": 1808.2,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port907",
+        "portwatch_name": "Pipavav Port",
+        "locode": "IN-PAV",
+        "annual_teu": 660000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 222,
+        "baseline_daily_vessel_calls": 3.06,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_KAMARAJAR",
+      "name": "Kamarajar Port",
+      "entity_type": "PORT",
+      "aliases": [
+        "Kamarajar Port",
+        "Ennore",
+        "Ennore Port",
+        "Kamarajar"
+      ],
+      "latitude": 13.27933,
+      "longitude": 80.33855,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": 1917.8,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port534",
+        "portwatch_name": "Kamarajar Port",
+        "locode": "IN ENR",
+        "annual_teu": 700000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 134,
+        "baseline_daily_vessel_calls": 2.929,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "PORT_KATTUPALLI",
+      "name": "Kattupalli",
+      "entity_type": "PORT",
+      "aliases": [
+        "Kattupalli",
+        "Kattupalli Port",
+        "Adani Kattupalli"
+      ],
+      "latitude": 13.30284,
+      "longitude": 80.34785,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": 821.4,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port2038",
+        "portwatch_name": "Kattupalli",
+        "locode": "IN KTP",
+        "annual_teu": 299797,
+        "capacity_basis": "DERIVED: national FY2025-26 total 25.7M TEU minus published top-10 ports leaves 1.32M TEU, allocated by PortWatch container vessel-count share (0.227)",
+        "container_vessel_calls_portwatch": 268,
+        "baseline_daily_vessel_calls": 1.19,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "PIB_TEU_FY26",
+          "WIKI_PORTS_FY26",
+          "PORTWATCH"
+        ]
+      }
+    },
+    {
+      "id": "PORT_VIZHINJAM",
+      "name": "Vizhinjam",
+      "entity_type": "PORT",
+      "aliases": [
+        "Vizhinjam",
+        "Vizhinjam Port",
+        "Trivandrum Port",
+        "Vizhinjam International Seaport"
+      ],
+      "latitude": 8.36856,
+      "longitude": 76.99374,
+      "region": "Kerala",
+      "capacity_teu_per_day": 3561.6,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "portwatch_id": "port2150",
+        "portwatch_name": "Vizhinjam",
+        "locode": "IN VZJ",
+        "annual_teu": 1300000,
+        "capacity_basis": "Published FY2025-26 container throughput",
+        "container_vessel_calls_portwatch": 54,
+        "baseline_daily_vessel_calls": 1.56,
+        "baseline_basis": "Mean daily port calls over the 90 days before build (IMF PortWatch)",
+        "coordinates_source": "IMF PortWatch ports database",
+        "citations": [
+          "WIKI_PORTS_FY26"
+        ]
+      }
+    },
+    {
+      "id": "ICD_TUGHLAKABAD",
+      "name": "ICD Tughlakabad (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Tughlakabad",
+        "ICD Tughlakabad",
+        "ICD TKD"
+      ],
+      "latitude": 28.50896,
+      "longitude": 77.28911,
+      "region": "Delhi",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Tughlakabad Inland Container Depot, Badarpur, Central, Delhi, South East Delhi, Delhi, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_DADRI",
+      "name": "ICD Dadri (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Dadri",
+        "ICD Dadri",
+        "Greater Noida ICD"
+      ],
+      "latitude": 28.53873,
+      "longitude": 77.53722,
+      "region": "Uttar Pradesh",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Dadri, Dadri Road, Preet Vihar, Dadri, Gautam Buddha Nagar, Uttar Pradesh, 203207, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_GARHI_HARSARU",
+      "name": "ICD Garhi Harsaru (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Garhi Harsaru",
+        "ICD Garhi Harsaru",
+        "ICD Gurgaon"
+      ],
+      "latitude": 28.44523,
+      "longitude": 76.93794,
+      "region": "Haryana",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Garhi Harsaru, Gurgaon, Haryana, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_KATHUWAS",
+      "name": "ICD Kathuwas (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Kathuwas",
+        "ICD Kathuwas",
+        "Neemrana ICD"
+      ],
+      "latitude": 28.1324,
+      "longitude": 76.36201,
+      "region": "Rajasthan",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Inland Container Depot - ICD Kathuwas, Kathuwas, Neemrana Tehsil, Kotputli-Behror, Rajasthan, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_KANAKPURA",
+      "name": "ICD Kanakpura, Jaipur (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Kanakpura",
+        "ICD Jaipur"
+      ],
+      "latitude": 26.9292,
+      "longitude": 75.70328,
+      "region": "Rajasthan",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Kanakpura, Kanakura Railway Station Road, Kanak Pura, Jaipur, Jaipur Municipal Corporation, Jaipur Tehsil, Jaipur, Rajasthan, 302001, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_LUDHIANA",
+      "name": "ICD Dhandari Kalan, Ludhiana (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Dhandari Kalan",
+        "ICD Ludhiana",
+        "Ludhiana ICD"
+      ],
+      "latitude": 30.864,
+      "longitude": 75.91649,
+      "region": "Punjab",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Dhandari Kalan, Ludhiana (West) Tahsil, Ludhiana, Punjab, 141014, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_MORADABAD",
+      "name": "ICD Moradabad (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "ICD Moradabad",
+        "Moradabad ICD"
+      ],
+      "latitude": 28.87966,
+      "longitude": 78.80953,
+      "region": "Uttar Pradesh",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Moradabad, Uttar Pradesh, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_KHODIYAR",
+      "name": "ICD Khodiyar, Ahmedabad (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Khodiyar",
+        "ICD Khodiyar"
+      ],
+      "latitude": 23.16538,
+      "longitude": 72.54933,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: ICD Khodiyar depot, Jamyatpura, Gandhinagar Taluka, Gandhinagar, Gujarat, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_SABARMATI",
+      "name": "ICD Sabarmati, Ahmedabad (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "ICD Sabarmati",
+        "Sabarmati ICD"
+      ],
+      "latitude": 23.08563,
+      "longitude": 72.59221,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Sabarmati, SH41, Sabarmati, SabarmatiTaluka, Ahmedabad, Gujarat, 380005, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_TALEGAON",
+      "name": "ICD Talegaon, Pune (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Talegaon",
+        "ICD Talegaon",
+        "ICD Pune"
+      ],
+      "latitude": 18.73371,
+      "longitude": 73.67286,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Talegaon Dabhade, Mawal Subdistrict, Pune, Maharashtra, 410506, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_NAGPUR",
+      "name": "MMLP MIHAN, Nagpur (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "MIHAN",
+        "ICD Nagpur",
+        "Nagpur MMLP"
+      ],
+      "latitude": 21.06169,
+      "longitude": 79.04602,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Mihan Multi-Modal Logistic Park (MMLP), Nagpur City, Nagpur Rural Taluka, Nagpur, Maharashtra, 441108, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_WHITEFIELD",
+      "name": "ICD Whitefield, Bengaluru (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Whitefield",
+        "ICD Whitefield",
+        "ICD Bangalore",
+        "ICD Bengaluru"
+      ],
+      "latitude": 12.99574,
+      "longitude": 77.75795,
+      "region": "Karnataka",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Whitefield (Kadugodi), SH35, Belathur, Bengaluru East City Corporation, Bengaluru, Bangalore East, Bengaluru Urban, Karnataka, 560067, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_IRUGUR",
+      "name": "ICD Irugur, Coimbatore (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Irugur",
+        "ICD Irugur",
+        "ICD Coimbatore"
+      ],
+      "latitude": 11.01822,
+      "longitude": 77.06552,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Irugur, Sulur, Coimbatore, Tamil Nadu, 641103, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_SANATHNAGAR",
+      "name": "ICD Sanathnagar, Hyderabad (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Sanathnagar",
+        "ICD Sanathnagar",
+        "ICD Hyderabad"
+      ],
+      "latitude": 17.45693,
+      "longitude": 78.44348,
+      "region": "Telangana",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Sanathnagar Industrial Estate Park, Sanath Nagar, Ward 100 Sanath Nagar, Greater Hyderabad Municipal Corporation Central Zone, Hyderabad, Balanagar mandal, Medchal–Malkajgiri, Telangana, 500018, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "ICD_TONDIARPET",
+      "name": "ICD Tondiarpet, Chennai (CONCOR)",
+      "entity_type": "ICD",
+      "aliases": [
+        "Tondiarpet",
+        "ICD Tondiarpet"
+      ],
+      "latitude": 13.12752,
+      "longitude": 80.28192,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": null,
+      "days_of_cover": null,
+      "daily_demand_teu": null,
+      "metadata": {
+        "operator": "CONCOR",
+        "capacity_basis": "Not published per terminal; node left uncapacitated",
+        "coordinates_source": "OpenStreetMap Nominatim: Tondiarpet, Vaidhyanathan Bridge, Ward 38, Zone 4 Tondiarpet, Chennai, Chennai Metropolitan Area, Tondiarpet, Chennai District, Tamil Nadu, 600081, India",
+        "citations": [
+          "NOMINATIM"
+        ]
+      }
+    },
+    {
+      "id": "PLANT_MARUTI_GURUGRAM",
+      "name": "Maruti Suzuki Gurugram plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Maruti Gurugram",
+        "Maruti Suzuki Gurgaon",
+        "Maruti Gurgaon plant"
+      ],
+      "latitude": 28.45934,
+      "longitude": 77.07266,
+      "region": "Haryana",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 137.0,
+      "metadata": {
+        "oems": [
+          "Maruti Suzuki"
+        ],
+        "annual_vehicle_capacity": 500000,
+        "citations": [
+          "MSIL_2026",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 500,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Millennium City Centre Gurugram, Flyover, IFFCO Chowk, Sector 29, Gurgaon, Haryana, 122022, India"
+      }
+    },
+    {
+      "id": "PLANT_MARUTI_MANESAR",
+      "name": "Maruti Suzuki Manesar plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Maruti Manesar",
+        "Manesar plant",
+        "Manesar"
+      ],
+      "latitude": 28.36818,
+      "longitude": 76.89146,
+      "region": "Haryana",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 246.6,
+      "metadata": {
+        "oems": [
+          "Maruti Suzuki"
+        ],
+        "annual_vehicle_capacity": 900000,
+        "citations": [
+          "MSIL_2026",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 900,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Maruti Suzuki India, Sector 3A, Manesar, Gurgaon, Haryana, India"
+      }
+    },
+    {
+      "id": "PLANT_MARUTI_KHARKHODA",
+      "name": "Maruti Suzuki Kharkhoda plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Maruti Kharkhoda",
+        "Kharkhoda",
+        "IMT Kharkhoda"
+      ],
+      "latitude": 28.83116,
+      "longitude": 76.93266,
+      "region": "Haryana",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 137.0,
+      "metadata": {
+        "oems": [
+          "Maruti Suzuki"
+        ],
+        "annual_vehicle_capacity": 500000,
+        "citations": [
+          "MSIL_2026",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 500,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: IMT Kharkhoda, Kharkhoda, Sonipat, Haryana, India"
+      }
+    },
+    {
+      "id": "PLANT_SUZUKI_HANSALPUR",
+      "name": "Maruti Suzuki Hansalpur plant (Suzuki Motor Gujarat)",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Hansalpur",
+        "Suzuki Motor Gujarat",
+        "Becharaji",
+        "SMG"
+      ],
+      "latitude": 23.4942,
+      "longitude": 72.00711,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 205.5,
+      "metadata": {
+        "oems": [
+          "Maruti Suzuki"
+        ],
+        "annual_vehicle_capacity": 750000,
+        "citations": [
+          "MSIL_2026",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 750,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Suzuki Motor Gujarat, SH19, Hansalpur Becharaji, Mandal Taluka, Ahmedabad, Gujarat, 384210, India"
+      }
+    },
+    {
+      "id": "PLANT_HYUNDAI_CHENNAI",
+      "name": "Hyundai Motor India Irungattukottai plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Hyundai Chennai plant",
+        "Irungattukottai",
+        "Hyundai Sriperumbudur",
+        "Sriperumbudur"
+      ],
+      "latitude": 12.99536,
+      "longitude": 79.99042,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 232.9,
+      "metadata": {
+        "oems": [
+          "Hyundai Motor India"
+        ],
+        "annual_vehicle_capacity": 850000,
+        "citations": [
+          "WIKI_HYUNDAI",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 850,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Irungattukottai, Chennai Metropolitan Area, Sriperumbudur, Kanchipuram, Tamil Nadu, 602117, India"
+      }
+    },
+    {
+      "id": "PLANT_KIA_PENUKONDA",
+      "name": "Kia India Penukonda plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Kia Anantapur",
+        "Penukonda",
+        "Kia plant",
+        "Anantapur"
+      ],
+      "latitude": 14.08468,
+      "longitude": 77.59665,
+      "region": "Andhra Pradesh",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 82.2,
+      "metadata": {
+        "oems": [
+          "Kia India"
+        ],
+        "annual_vehicle_capacity": 300000,
+        "citations": [
+          "WIKI_KIA",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 300,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Penukonda, Penukonda Mandal, Sri Sathya Sai District, Andhra Pradesh, 515110, India"
+      }
+    },
+    {
+      "id": "PLANT_TOYOTA_BIDADI",
+      "name": "Toyota Kirloskar Motor Bidadi plants",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Toyota Bidadi",
+        "Bidadi",
+        "Toyota Kirloskar"
+      ],
+      "latitude": 12.79885,
+      "longitude": 77.38699,
+      "region": "Karnataka",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 87.7,
+      "metadata": {
+        "oems": [
+          "Toyota Kirloskar Motor"
+        ],
+        "annual_vehicle_capacity": 320000,
+        "citations": [
+          "WIKI_TOYOTA",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 320,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Bidadi, Ramanagara taluk, Bengaluru South, Karnataka, 562109, India"
+      }
+    },
+    {
+      "id": "PLANT_RNAIPL_ORAGADAM",
+      "name": "Renault Nissan Automotive India Oragadam plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Oragadam",
+        "Renault Nissan Oragadam",
+        "RNAIPL"
+      ],
+      "latitude": 12.85666,
+      "longitude": 79.93392,
+      "region": "Tamil Nadu",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 131.5,
+      "metadata": {
+        "oems": [
+          "Renault",
+          "Nissan"
+        ],
+        "annual_vehicle_capacity": 480000,
+        "citations": [
+          "WIKI_RNAIPL",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 480,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Oragadam Industrial Park, Oragadam Industrial Estate, Oragadam, Chennai Metropolitan Area, Kundrathur, Kanchipuram, Tamil Nadu, 603109, India"
+      }
+    },
+    {
+      "id": "PLANT_TATA_SANAND",
+      "name": "Tata Motors Sanand plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Tata Sanand",
+        "Sanand plant",
+        "Sanand"
+      ],
+      "latitude": 23.02452,
+      "longitude": 72.27875,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 68.5,
+      "metadata": {
+        "oems": [
+          "Tata Motors"
+        ],
+        "annual_vehicle_capacity": 250000,
+        "citations": [
+          "WIKI_SANAND",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 250,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Tata Motors, Sanand Taluka, Ahmedabad, Gujarat, India"
+      }
+    },
+    {
+      "id": "PLANT_TATA_SANAND_2",
+      "name": "Tata Motors Sanand-2 plant (former Ford Sanand)",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Ford Sanand",
+        "Sanand 2",
+        "Tata Sanand-2"
+      ],
+      "latitude": 23.00159,
+      "longitude": 72.25956,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 65.8,
+      "metadata": {
+        "oems": [
+          "Tata Motors"
+        ],
+        "annual_vehicle_capacity": 240000,
+        "citations": [
+          "WIKI_SANAND",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 240,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Ford India, Sanand Taluka, Ahmedabad, Gujarat, India"
+      }
+    },
+    {
+      "id": "PLANT_TATA_DHARWAD",
+      "name": "Tata Motors Dharwad plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Tata Dharwad",
+        "Dharwad plant",
+        "Dharwad"
+      ],
+      "latitude": 15.37306,
+      "longitude": 75.11663,
+      "region": "Karnataka",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 24.7,
+      "metadata": {
+        "oems": [
+          "Tata Motors"
+        ],
+        "annual_vehicle_capacity": 90000,
+        "citations": [
+          "WIKI_TATA",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 90,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Tata Motors, Pune Bangalore Road, Sai Nagar, Bhairidevarakoppa, Hubballi, Hubballi Urban Taluku, Dharwad, Karnataka, 580020, India"
+      }
+    },
+    {
+      "id": "PLANT_SKODA_VW_CHAKAN",
+      "name": "Skoda Auto Volkswagen India Chakan plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Chakan",
+        "Skoda Chakan",
+        "Volkswagen Chakan",
+        "Chakan plant"
+      ],
+      "latitude": 18.76231,
+      "longitude": 73.86254,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 69.9,
+      "metadata": {
+        "oems": [
+          "Skoda",
+          "Volkswagen"
+        ],
+        "annual_vehicle_capacity": 255000,
+        "citations": [
+          "WIKI_SKODA",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 255,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Chakan, Khed, Pune, Maharashtra, 410500, India"
+      }
+    },
+    {
+      "id": "PLANT_SKODA_AURANGABAD",
+      "name": "Skoda Auto Volkswagen India Aurangabad plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Skoda Aurangabad",
+        "Shendra",
+        "Aurangabad plant",
+        "Chhatrapati Sambhajinagar"
+      ],
+      "latitude": 19.8769,
+      "longitude": 75.49279,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 16.4,
+      "metadata": {
+        "oems": [
+          "Skoda",
+          "Volkswagen",
+          "Audi"
+        ],
+        "annual_vehicle_capacity": 60000,
+        "citations": [
+          "WIKI_SKODA",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 60,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Shendra MIDC, Chhatrapati Sambhajinagar, Maharashtra, 431154, India"
+      }
+    },
+    {
+      "id": "PLANT_STELLANTIS_RANJANGAON",
+      "name": "Stellantis Ranjangaon plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Ranjangaon",
+        "Jeep Ranjangaon",
+        "Fiat Ranjangaon"
+      ],
+      "latitude": 18.75364,
+      "longitude": 74.24458,
+      "region": "Maharashtra",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 43.8,
+      "metadata": {
+        "oems": [
+          "Stellantis",
+          "Jeep"
+        ],
+        "annual_vehicle_capacity": 160000,
+        "citations": [
+          "WIKI_STELLANTIS",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 160,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Ranjangaon, Shirur, Pune, Maharashtra, 412209, India"
+      }
+    },
+    {
+      "id": "PLANT_MG_HALOL",
+      "name": "JSW MG Motor India Halol plant",
+      "entity_type": "PLANT",
+      "aliases": [
+        "Halol",
+        "MG Halol",
+        "MG Motor Halol"
+      ],
+      "latitude": 22.50585,
+      "longitude": 73.47159,
+      "region": "Gujarat",
+      "capacity_teu_per_day": null,
+      "days_of_cover": 3.0,
+      "daily_demand_teu": 21.9,
+      "metadata": {
+        "oems": [
+          "JSW MG Motor India"
+        ],
+        "annual_vehicle_capacity": 80000,
+        "citations": [
+          "WIKI_MG",
+          "NOMINATIM"
+        ],
+        "demand_basis": "Cited installed capacity 80,000/yr / 365 x 0.1 TEU per vehicle (model parameter)",
+        "days_of_cover_basis": "Model parameter (not published)",
+        "coordinates_source": "OpenStreetMap Nominatim: Halol, Halol Taluka, Panchmahal, Gujarat, 389350, India"
+      }
+    }
+  ]
+}

@@ -102,7 +102,7 @@ export function TraceView({ planResponse }: TraceViewProps) {
             <button
               type="submit"
               disabled={loading || (!lookupSessionId && !activeSessionId)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#101C2C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition shadow-xs dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Load Session</span>
@@ -191,10 +191,10 @@ export function TraceView({ planResponse }: TraceViewProps) {
         </p>
         <svg viewBox="0 0 710 200" role="img" aria-label="Cumulative operator cost and measured evidence sufficiency" className="mt-3 w-full max-h-56">
           <path d="M30 20 V170 H685" fill="none" stroke="currentColor" opacity="0.25" />
-          <polyline points={points.map(p => `${p.x},${p.costY}`).join(" ")} fill="none" stroke="#4285F4" strokeWidth="2" />
+          <polyline points={points.map(p => `${p.x},${p.costY}`).join(" ")} fill="none" stroke="#56661A" strokeWidth="2" />
           {points.map((p, idx) => <g key={idx}>
-            <circle cx={p.x} cy={p.costY} r="5" fill="#4285F4" />
-            {p.gainY !== null && <circle cx={p.x} cy={p.gainY} r="5" fill="#34A853"><title>Sufficiency {traces[idx].metrics?.sufficiency_after}</title></circle>}
+            <circle cx={p.x} cy={p.costY} r="5" fill="#56661A" />
+            {p.gainY !== null && <circle cx={p.x} cy={p.gainY} r="5" fill="#2F7A4D"><title>Sufficiency {traces[idx].metrics?.sufficiency_after}</title></circle>}
             <text x={p.x} y="190" textAnchor="middle" fill="currentColor" fontSize="11">{traces[idx].step_index}</text>
           </g>)}
         </svg>

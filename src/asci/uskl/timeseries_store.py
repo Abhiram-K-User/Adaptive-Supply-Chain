@@ -127,7 +127,26 @@ class TimeSeriesStore:
         ]
         with self._get_connection() as conn:
             seeded_ids: set[str] = set()
+            # Registries built from public data carry measured baselines (IMF PortWatch mean daily
+            # port calls, published TEU throughput). These take precedence over the constants above.
+            for port_ent in self.registry.get_by_type(EntityType.PORT):
+                measured_calls = port_ent.metadata.get("baseline_daily_vessel_calls")
+                if measured_calls is None or port_ent.capacity_teu_per_day is None:
+                    continue
+                seeded_ids.add(port_ent.id)
+                conn.execute(
+                    """
+                    INSERT OR IGNORE INTO port_baselines (
+                        entity_id, daily_vessel_calls, daily_teu_capacity,
+                        avg_dwell_time_days, anomaly_std_threshold
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (port_ent.id, float(measured_calls), float(port_ent.capacity_teu_per_day), 2.0,
+                     max(0.35, round(float(measured_calls) ** 0.5, 3))),
+                )
             for entity_id, calls, teu, dwell, std in baselines:
+                if entity_id in seeded_ids:
+                    continue
                 if self.registry.validate_id(entity_id):
                     seeded_ids.add(entity_id)
                     conn.execute(

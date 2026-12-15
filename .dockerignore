@@ -1,0 +1,11 @@
+.git
+.github
+.hypothesis
+.pytest_cache
+**/__pycache__
+**/*.pyc
+.env
+artifacts
+frontend/node_modules
+frontend/dist
+local_data

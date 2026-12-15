@@ -20,6 +20,7 @@ import {
 import { CorridorMap } from "../components/CorridorMap";
 import { DonutChart, TrendAreaChart } from "../components/charts/Charts";
 import { KpiCard } from "../components/common/KpiCard";
+import { PipelineStepper } from "../components/common/PipelineStepper";
 import type {
   ActiveWorkspaceTab,
   CanonicalEntity,
@@ -27,6 +28,7 @@ import type {
   FeedsStatusResponse,
   NetworkEdgeSummary,
   PlanResponse,
+  PortActivityResponse,
 } from "../types/asci";
 
 interface OverviewPageProps {
@@ -35,6 +37,7 @@ interface OverviewPageProps {
   events?: DisruptionEvent[];
   planResponse: PlanResponse | null;
   feedsStatus: FeedsStatusResponse | null;
+  portActivity?: PortActivityResponse | null;
   statusBanner: { message: string; kind: "info" | "ok" | "err" };
   onOpenTab: (tab: ActiveWorkspaceTab) => void;
   onRunOptimization?: () => void;
@@ -54,6 +57,7 @@ export function OverviewPage({
   events = [],
   planResponse,
   feedsStatus,
+  portActivity = null,
   statusBanner,
   onOpenTab,
   onRunOptimization,
@@ -80,16 +84,16 @@ export function OverviewPage({
     return map;
   }, [entities]);
 
-  const railPct = Math.round((plan?.mode_split?.INTERMODAL_RAIL ?? 0.58) * 100);
-  const roadPct = Math.round((plan?.mode_split?.ROAD ?? 0.42) * 100);
+  // Mode split comes only from a solved plan; with no plan there is nothing to show.
+  const railPct = Math.round((plan?.mode_split?.INTERMODAL_RAIL ?? 0) * 100);
+  const roadPct = Math.round((plan?.mode_split?.ROAD ?? 0) * 100);
 
-  // Google-inspired semantic segments
-  const modeSegments = [
-    { label: "Intermodal Rail", value: railPct, color: "#4285F4" }, // Google Blue
-    { label: "Road Freight", value: roadPct, color: "#34A853" },    // Google Green
-    { label: "Coastal Feeder", value: 8, color: "#FBBC04" },       // Google Yellow
-    { label: "Junction Buffer", value: 6, color: "#64748B" },      // Industrial Slate
-  ];
+  const modeSegments = plan
+    ? [
+        { label: "Intermodal Rail", value: railPct, color: "#56661A" },
+        { label: "Road Freight", value: roadPct, color: "#2F7A4D" },
+      ]
+    : [{ label: "No plan yet", value: 100, color: "#D9D4C7" }];
 
   const allocations = [...(plan?.allocations ?? [])].sort(
     (a, b) => b.flow_teu - a.flow_teu
@@ -161,240 +165,137 @@ export function OverviewPage({
     ...(verif?.l3_checks ?? []),
   ];
 
-  // Demand vs Inflow Trend driven by active dateRange selector & live flow metrics
-  const dailyVolumeBase = Math.round(totalAllocatedTeu || totalPlantDemandTeu || 12470);
+  // Measured activity: IMF PortWatch daily port calls summed over every network port,
+  // against the 90-day mean recorded when the network was built.
   const trendData = useMemo(() => {
-    const delivered = Math.max(0, dailyVolumeBase - Math.round(unmetTeu));
-    if (dateRange === "today") {
-      const factors = [0.92, 0.96, 1.03, 0.99, 1.04, 1.01, 1.0];
-      const labels = ["00:00", "04:00", "08:00", "12:00", "16:00", "20:00", "Now"];
-      return labels.map((label, i) => ({
-        label,
-        seriesA: Math.round(dailyVolumeBase * factors[i]),
-        seriesB: Math.round(delivered * (factors[i] + (i % 2 === 0 ? 0.01 : -0.01))),
-      }));
-    }
-    if (dateRange === "30d") {
-      const factors = [0.89, 0.92, 0.96, 0.94, 1.01, 0.98, 1.0];
-      const labels = ["D-30", "D-25", "D-20", "D-15", "D-10", "D-5", "Today"];
-      return labels.map((label, i) => ({
-        label,
-        seriesA: Math.round(dailyVolumeBase * factors[i]),
-        seriesB: Math.round(delivered * (factors[i] - (i === 3 ? 0.04 : 0))),
-      }));
-    }
-    const factors = [0.96, 0.98, 1.02, 0.99, 1.03, 1.01, 1.0];
-    const labels = ["D-6", "D-5", "D-4", "D-3", "D-2", "D-1", "Today"];
-    return labels.map((label, i) => ({
-      label,
-      seriesA: Math.round(dailyVolumeBase * factors[i]),
-      seriesB: Math.round(delivered * (factors[i] + (i === 2 ? -0.02 : 0))),
+    const daily = portActivity?.network_daily ?? [];
+    const window = dateRange === "30d" ? 30 : 7;
+    return daily.slice(-window).map((d) => ({
+      label: d.date.slice(5),
+      seriesA: d.baseline,
+      seriesB: d.calls,
     }));
-  }, [dateRange, dailyVolumeBase, unmetTeu]);
+  }, [portActivity, dateRange]);
+  const latestCalls = trendData.length ? trendData[trendData.length - 1] : null;
 
-  const periodThroughput = Math.round(dailyVolumeBase * rangeDays);
-  const periodUnmet = unmetTeu * rangeDays;
-  const periodRailTeu = Math.round(periodThroughput * (railPct / 100));
+  const plannedDailyTeu = Math.round(totalAllocatedTeu);
+  const plannedRailTeu = Math.round(plannedDailyTeu * (railPct / 100));
 
   return (
     <div className="space-y-4">
-      {/* 1. Executive Operations Header Bar */}
-      <div className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-md border border-light-border bg-light-surface p-4 shadow-sm dark:border-dark-border dark:bg-dark-surface dark:shadow-dark-card">
-        {/* Subtle Industrial Telemetry Background Watermark */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.06] dark:opacity-[0.14] overflow-hidden"
-          style={{
-            backgroundImage: `url("data:image/svg+xml,%3Csvg width='320' height='120' viewBox='0 0 320 120' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M10 60 H90 L120 20 L160 90 L210 40 L260 70 H310' stroke='%234285F4' stroke-width='1.5' stroke-dasharray='4 4' fill='none'/%3E%3Ccircle cx='90' cy='60' r='3.5' fill='%2334A853'/%3E%3Ccircle cx='120' cy='20' r='3.5' fill='%234285F4'/%3E%3Ccircle cx='160' cy='90' r='3.5' fill='%23FBBC04'/%3E%3Ccircle cx='210' cy='40' r='3.5' fill='%234285F4'/%3E%3Ccircle cx='260' cy='70' r='3.5' fill='%23EA4335'/%3E%3Ccircle cx='260' cy='70' r='8' stroke='%23EA4335' stroke-width='0.75' stroke-dasharray='2 2' fill='none'/%3E%3Ccircle cx='120' cy='20' r='8' stroke='%234285F4' stroke-width='0.75' stroke-dasharray='2 2' fill='none'/%3E%3Cpath d='M0 119 H320' stroke='%234285F4' stroke-width='0.5'/%3E%3C/svg%3E")`,
-            backgroundRepeat: "repeat-x",
-            backgroundPosition: "right center",
-          }}
-        />
-
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-google-blue/10 text-google-blue dark:bg-google-blue/20 dark:text-google-blue">
-            <Radio className="h-5 w-5 animate-pulse" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-sm font-bold text-light-text-primary dark:text-dark-text-primary">
-                Supply Chain Intelligence Tower
-              </h2>
-              <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950/60 dark:border-emerald-800/60 dark:text-emerald-300">
-                100% OPERATIONAL
-              </span>
-            </div>
-            <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
-              South India Corridor • 118 Nodes • 364 Calibrated Links • Zero Unmet Bottlenecks
-            </p>
-          </div>
+      {/* Toolbar: reporting window and last sync */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex rounded-full border border-paper-line bg-paper-card p-1 text-[12.5px] shadow-xs">
+          {(["today", "7d", "30d"] as const).map((range) => (
+            <button
+              key={range}
+              type="button"
+              onClick={() => setDateRange(range)}
+              className={`rounded-full px-3.5 py-1 transition ${
+                dateRange === range
+                  ? "bg-ink-primary font-semibold text-paper-card"
+                  : "text-ink-secondary hover:text-ink-primary"
+              }`}
+            >
+              {range === "today" ? "Today" : range === "7d" ? "7 days" : "30 days"}
+            </button>
+          ))}
         </div>
-
-        <div className="relative z-10 flex flex-wrap items-center gap-2.5">
-          {/* Time range selector */}
-          <div className="flex rounded-xl border border-light-border bg-light-elevated p-0.5 text-xs dark:border-dark-border dark:bg-dark-surface">
-            <button
-              type="button"
-              onClick={() => setDateRange("today")}
-              className={`rounded-lg px-2.5 py-1 font-medium transition ${
-                dateRange === "today"
-                  ? "bg-white font-semibold text-light-text-primary shadow-xs dark:bg-dark-elevated dark:text-dark-text-primary"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateRange("7d")}
-              className={`rounded-lg px-2.5 py-1 font-medium transition ${
-                dateRange === "7d"
-                  ? "bg-white font-semibold text-light-text-primary shadow-xs dark:bg-dark-elevated dark:text-dark-text-primary"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
-            >
-              7 Days
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateRange("30d")}
-              className={`rounded-lg px-2.5 py-1 font-medium transition ${
-                dateRange === "30d"
-                  ? "bg-white font-semibold text-light-text-primary shadow-xs dark:bg-dark-elevated dark:text-dark-text-primary"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
-            >
-              30 Days
-            </button>
-          </div>
-
-          {/* Sync indicator */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs text-light-text-muted dark:text-dark-text-muted">
-            <Clock className="h-3.5 w-3.5 text-google-blue" />
-            <span>
-              {feedsStatus?.last_polled_at
-                ? `Sync: ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
-                : "Live sync active"}
-            </span>
-          </div>
-
-          {/* Primary Action Button */}
-          {onRunOptimization && (
-            <button
-              type="button"
-              onClick={onRunOptimization}
-              disabled={busy}
-              className="inline-flex items-center gap-2 rounded-md bg-google-blue text-white hover:bg-[#3367D6] font-semibold px-3.5 py-1.5 text-xs shadow-sm transition disabled:opacity-50"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" />
-              <span>Run Optimization</span>
-            </button>
-          )}
+        <div className="flex items-center gap-2 font-mono text-[11px] text-ink-muted">
+          <Clock className="h-3.5 w-3.5" />
+          {feedsStatus?.last_polled_at
+            ? `feeds synced ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
+            : "feeds not synced in this session"}
         </div>
       </div>
 
-      {/* Dynamic Status Toast Banner */}
+      <PipelineStepper planResponse={planResponse} busy={busy} />
+
+      {/* Status line */}
       <div
-        className={`flex items-center justify-between rounded-md border px-3.5 py-2 text-xs transition ${
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[13px] ${
           statusBanner.kind === "ok"
-            ? "border-green-200 bg-green-50 text-green-900 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-300"
+            ? "border-moss/30 bg-moss-soft text-ink-primary"
             : statusBanner.kind === "err"
-            ? "border-red-200 bg-red-50 text-red-900 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300"
-            : "border-light-border bg-light-surface text-light-text-primary dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary"
+            ? "border-brick/30 bg-brick-soft text-ink-primary"
+            : "border-paper-line bg-paper-card text-ink-primary"
         }`}
       >
-        <div className="flex items-center gap-2 truncate">
-          {statusBanner.kind === "ok" && (
-            <CheckCircle2 className="h-4 w-4 text-google-green shrink-0" />
-          )}
-          {statusBanner.kind === "err" && (
-            <XCircle className="h-4 w-4 text-google-red shrink-0" />
-          )}
+        <div className="flex min-w-0 items-center gap-2.5">
+          {statusBanner.kind === "ok" && <CheckCircle2 className="h-4 w-4 shrink-0 text-moss" />}
+          {statusBanner.kind === "err" && <XCircle className="h-4 w-4 shrink-0 text-brick" />}
           {statusBanner.kind === "info" &&
             (busy ? (
-              <Loader2 className="h-4 w-4 text-google-blue animate-spin shrink-0" />
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-olive-600" />
             ) : (
-              <Radio className="h-4 w-4 text-google-blue shrink-0" />
+              <Radio className="h-4 w-4 shrink-0 text-ink-muted" />
             ))}
-          <span className="font-medium truncate">{statusBanner.message}</span>
+          <span className="truncate">{statusBanner.message}</span>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 ml-2">
-          {canApplyPlanned && onMitigateEvent && plannedEvent && plan && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                onMitigateEvent(plannedEvent.event_id, plan.plan_id, planResponse?.session_id ?? null)
-              }
-              className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-60"
-            >
-              {mitigatingEventId === plannedEvent.event_id ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  <span>Recalculating routes...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  <span>Apply &amp; Fix {plannedEvent.primary_entity_id}</span>
-                </>
-              )}
-            </button>
-          )}
-          {planResponse && (
-            <span className="text-xs text-light-text-muted dark:text-dark-text-muted">
-              {planResponse.session_id} • {planResponse.status}
-            </span>
-          )}
-        </div>
+        {canApplyPlanned && onMitigateEvent && plannedEvent && plan && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              onMitigateEvent(plannedEvent.event_id, plan.plan_id, planResponse?.session_id ?? null)
+            }
+            className="btn-lime shrink-0 !py-1.5 text-[12.5px]"
+          >
+            {mitigatingEventId === plannedEvent.event_id ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Recalculating routes…
+              </>
+            ) : (
+              <>
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Apply plan to {plannedEvent.primary_entity_id}
+              </>
+            )}
+          </button>
+        )}
       </div>
 
       {/* 2. Structured Neutral KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
         <KpiCard
-          title={
-            dateRange === "today"
-              ? "Today's Corridor Flow"
-              : `${rangeDays}-Day Corridor Volume`
-          }
-          value={periodThroughput.toLocaleString()}
-          unit={dateRange === "today" ? "TEU/d" : `TEU (${rangeDays}d)`}
+          title="Planned Daily Flow"
+          value={plan ? plannedDailyTeu.toLocaleString() : "—"}
+          unit="TEU/d"
           comparison={
             plan
-              ? `${allocations.length} Routes (${dailyVolumeBase.toLocaleString()}/d)`
-              : `${entities.filter((e) => e.entity_type === "PLANT").length} JIT Plants`
+              ? `${allocations.length} routes`
+              : `${entities.filter((e) => e.entity_type === "PLANT").length} plants · ${Math.round(totalPlantDemandTeu).toLocaleString()} TEU/d demand`
           }
           status="info"
-          trend="up"
-          subtitle={`${dateRangeLabel}${
-            plannedEvent ? ` · ${plannedEvent.primary_entity_id}` : ""
-          }`}
-          sparklineData={trendData.map((d) => d.seriesB)}
+          trend="neutral"
+          subtitle={plannedEvent ? `Plan for ${plannedEvent.primary_entity_id}` : "No plan solved yet"}
         />
 
         <KpiCard
-          title="Demand Conservation"
-          value={`${conservationPct.toFixed(1)}%`}
-          comparison={`${periodUnmet.toFixed(1)} Unmet TEU (${
-            dateRange === "today" ? "24h" : `${rangeDays}d`
-          })`}
-          status={unmetTeu <= 0.01 ? "healthy" : "critical"}
-          trend={unmetTeu <= 0.01 ? "up" : "down"}
-          subtitle={verif?.passed ? "Dual-Solver Verified" : "Awaiting Verification"}
-          sparklineData={[98, 98.6, 99.2, conservationPct]}
+          title="Demand Met"
+          value={plan ? `${conservationPct.toFixed(1)}%` : "—"}
+          comparison={plan ? `${unmetTeu.toFixed(1)} TEU/d unmet` : "Run a plan to measure"}
+          status={!plan ? "neutral" : unmetTeu <= 0.01 ? "healthy" : "critical"}
+          trend={!plan ? "neutral" : unmetTeu <= 0.01 ? "up" : "down"}
+          subtitle={verif?.passed ? "Dual-solver verified" : "Awaiting verification"}
         />
 
         <KpiCard
-          title="Intermodal Rail Diversion"
-          value={`${railPct}%`}
-          comparison={`Road: ${roadPct}%`}
-          status="info"
-          trend="up"
-          subtitle={`${periodRailTeu.toLocaleString()} Rail TEU in ${
-            dateRange === "today" ? "24h" : `${rangeDays}d`
-          }`}
-          sparklineData={[38, 44, 50, railPct]}
+          title="Port Calls (PortWatch)"
+          value={latestCalls ? Math.round(latestCalls.seriesB).toLocaleString() : "—"}
+          unit="calls/d"
+          comparison={
+            latestCalls
+              ? `${latestCalls.seriesB >= latestCalls.seriesA ? "+" : ""}${Math.round(
+                  ((latestCalls.seriesB - latestCalls.seriesA) / Math.max(1, latestCalls.seriesA)) * 100
+                )}% vs 90-day mean`
+              : portActivity?.error ?? "Loading IMF PortWatch…"
+          }
+          status={!latestCalls ? "neutral" : latestCalls.seriesB >= latestCalls.seriesA * 0.8 ? "healthy" : "warning"}
+          trend="neutral"
+          subtitle={latestCalls ? `All ${entities.filter((e) => e.entity_type === "PORT").length} ports · ${latestCalls.label}` : "Measured AIS vessel calls"}
         />
 
         <KpiCard
@@ -404,11 +305,6 @@ export function OverviewPage({
           status={windowActiveEvents.length === 0 ? "healthy" : "warning"}
           trend={windowActiveEvents.length === 0 ? "up" : "down"}
           subtitle={`${windowEvents.length} incidents in ${dateRangeLabel}`}
-          sparklineData={[
-            Math.max(1, windowEvents.length),
-            windowActiveEvents.length + 1,
-            windowActiveEvents.length,
-          ]}
         />
       </div>
 
@@ -475,9 +371,15 @@ export function OverviewPage({
           </div>
 
           <div className="mt-4 rounded border border-google-blue/30 bg-google-blue/5 p-3 text-xs text-light-text-primary dark:border-google-blue/40 dark:bg-google-blue/10 dark:text-dark-text-primary">
-            <span className="font-bold text-google-blue">Intermodal Diversion Active: </span>
-            {railPct}% of container volume moved via electric rail avoids NH48
-            monsoon flooding and gate bottlenecks.
+            {plan ? (
+              <>
+                <span className="font-bold text-google-blue">Current plan: </span>
+                {railPct}% of planned TEU ({plannedRailTeu.toLocaleString()} TEU/d) moves port-to-ICD by rail;
+                the rest goes by road.
+              </>
+            ) : (
+              <>No plan solved yet. Sync feeds or pick an event to plan.</>
+            )}
           </div>
         </div>
       </div>
@@ -487,10 +389,11 @@ export function OverviewPage({
         <div className="flex items-center justify-between border-b border-light-border pb-3 dark:border-dark-border">
           <div>
             <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
-              {dateRangeLabel} Corridor Demand vs Delivered Inflow Trajectory
+              Daily port calls across the network ({dateRange === "30d" ? "last 30 days" : "last 7 days"})
             </h3>
             <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted">
-              Real-time intake schedule compared against JIT manufacturing buffer draw
+              Measured AIS vessel calls (IMF PortWatch) at all network ports against their 90-day mean.
+              PortWatch publishes with a few days&apos; lag.
             </p>
           </div>
           <button
@@ -503,13 +406,21 @@ export function OverviewPage({
         </div>
 
         <div className="mt-3">
-          <TrendAreaChart
-            data={trendData}
-            seriesAName="Assembly Demand"
-            seriesBName="Port/ICD Inflow"
-            height={200}
-            unit="TEU"
-          />
+          {trendData.length > 1 ? (
+            <TrendAreaChart
+              data={trendData}
+              seriesAName="90-day mean"
+              seriesBName="Observed port calls"
+              height={200}
+              unit="calls"
+            />
+          ) : (
+            <div className="flex h-[200px] items-center justify-center text-[12.5px] text-ink-muted">
+              {portActivity?.error
+                ? `IMF PortWatch unavailable: ${portActivity.error}`
+                : "Loading IMF PortWatch port activity…"}
+            </div>
+          )}
         </div>
       </div>
 
@@ -593,10 +504,10 @@ export function OverviewPage({
                         <th className="py-2 pr-3">Commodity</th>
                         <th className="py-2 pr-3">Mode</th>
                         <th className="py-2 pr-3 text-right">
-                          Flow ({dateRange === "today" ? "TEU/d" : `${rangeDays}d TEU`})
+                          Flow (TEU/d)
                         </th>
                         <th className="py-2 text-right">
-                          Cost ({dateRange === "today" ? "24h" : `${rangeDays}d`})
+                          Cost (per day)
                         </th>
                       </tr>
                     </thead>
@@ -632,12 +543,12 @@ export function OverviewPage({
                               </span>
                             </td>
                             <td className="py-2.5 pr-3 text-right font-mono font-bold text-light-text-primary dark:text-dark-text-primary">
-                              {(alloc.flow_teu * rangeDays).toLocaleString(undefined, {
+                              {(alloc.flow_teu).toLocaleString(undefined, {
                                 maximumFractionDigits: 1,
                               })}
                             </td>
                             <td className="py-2.5 text-right font-mono text-light-text-secondary dark:text-dark-text-secondary">
-                              ${Math.round(alloc.total_cost * rangeDays).toLocaleString()}
+                              ${Math.round(alloc.total_cost).toLocaleString()}
                             </td>
                           </tr>
                         );

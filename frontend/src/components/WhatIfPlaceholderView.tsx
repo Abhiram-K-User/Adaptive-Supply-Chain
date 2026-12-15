@@ -57,7 +57,7 @@ export function WhatIfPlaceholderView({
 }: WhatIfPlaceholderViewProps) {
   // Controls
   const [targetEntityId, setTargetEntityId] = useState(
-    activeEvent?.primary_entity_id ?? "PORT_CHENNAI"
+    activeEvent?.primary_entity_id ?? entities.find((e) => e.entity_type === "PORT")?.id ?? ""
   );
   const [capacityMultiplier, setCapacityMultiplier] = useState(0.35);
   const [durationDays, setDurationDays] = useState(

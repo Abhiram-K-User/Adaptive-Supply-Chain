@@ -1,0 +1,3127 @@
+{
+  "directed": true,
+  "multigraph": true,
+  "graph": {
+    "name": "India National Automotive Logistics Network",
+    "version": "3.0.0",
+    "crs": "EPSG:4326",
+    "cost_unit": "USD per TEU (converted at ECB USD/INR 92.42 on 2026-12-11)"
+  },
+  "nodes": [
+    {
+      "id": "PORT_JNPA"
+    },
+    {
+      "id": "PORT_MUNDRA"
+    },
+    {
+      "id": "PORT_DEENDAYAL"
+    },
+    {
+      "id": "PORT_VISAKHAPATNAM"
+    },
+    {
+      "id": "PORT_CHENNAI"
+    },
+    {
+      "id": "PORT_HALDIA"
+    },
+    {
+      "id": "PORT_KOLKATA"
+    },
+    {
+      "id": "PORT_VOC"
+    },
+    {
+      "id": "PORT_HAZIRA"
+    },
+    {
+      "id": "PORT_NEW_MANGALORE"
+    },
+    {
+      "id": "PORT_COCHIN"
+    },
+    {
+      "id": "PORT_KRISHNAPATNAM"
+    },
+    {
+      "id": "PORT_PIPAVAV"
+    },
+    {
+      "id": "PORT_KAMARAJAR"
+    },
+    {
+      "id": "PORT_KATTUPALLI"
+    },
+    {
+      "id": "PORT_VIZHINJAM"
+    },
+    {
+      "id": "ICD_TUGHLAKABAD"
+    },
+    {
+      "id": "ICD_DADRI"
+    },
+    {
+      "id": "ICD_GARHI_HARSARU"
+    },
+    {
+      "id": "ICD_KATHUWAS"
+    },
+    {
+      "id": "ICD_KANAKPURA"
+    },
+    {
+      "id": "ICD_LUDHIANA"
+    },
+    {
+      "id": "ICD_MORADABAD"
+    },
+    {
+      "id": "ICD_KHODIYAR"
+    },
+    {
+      "id": "ICD_SABARMATI"
+    },
+    {
+      "id": "ICD_TALEGAON"
+    },
+    {
+      "id": "ICD_NAGPUR"
+    },
+    {
+      "id": "ICD_WHITEFIELD"
+    },
+    {
+      "id": "ICD_IRUGUR"
+    },
+    {
+      "id": "ICD_SANATHNAGAR"
+    },
+    {
+      "id": "ICD_TONDIARPET"
+    },
+    {
+      "id": "PLANT_MARUTI_GURUGRAM"
+    },
+    {
+      "id": "PLANT_MARUTI_MANESAR"
+    },
+    {
+      "id": "PLANT_MARUTI_KHARKHODA"
+    },
+    {
+      "id": "PLANT_SUZUKI_HANSALPUR"
+    },
+    {
+      "id": "PLANT_HYUNDAI_CHENNAI"
+    },
+    {
+      "id": "PLANT_KIA_PENUKONDA"
+    },
+    {
+      "id": "PLANT_TOYOTA_BIDADI"
+    },
+    {
+      "id": "PLANT_RNAIPL_ORAGADAM"
+    },
+    {
+      "id": "PLANT_TATA_SANAND"
+    },
+    {
+      "id": "PLANT_TATA_SANAND_2"
+    },
+    {
+      "id": "PLANT_TATA_DHARWAD"
+    },
+    {
+      "id": "PLANT_SKODA_VW_CHAKAN"
+    },
+    {
+      "id": "PLANT_SKODA_AURANGABAD"
+    },
+    {
+      "id": "PLANT_STELLANTIS_RANJANGAON"
+    },
+    {
+      "id": "PLANT_MG_HALOL"
+    }
+  ],
+  "links": [
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1063.8,
+      "transit_time_hrs": 28.37,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 522.12,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1081.3,
+      "transit_time_hrs": 28.83,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 530.71,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1145.6,
+      "transit_time_hrs": 30.55,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 562.26,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1218.0,
+      "transit_time_hrs": 32.48,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 597.8,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_GARHI_HARSARU",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 18.9,
+      "transit_time_hrs": 0.5,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 9.28,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TUGHLAKABAD",
+      "target": "PLANT_MARUTI_GURUGRAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 27.2,
+      "transit_time_hrs": 0.73,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 13.35,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1038.9,
+      "transit_time_hrs": 27.7,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 509.9,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1073.7,
+      "transit_time_hrs": 28.63,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 526.98,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1103.2,
+      "transit_time_hrs": 29.42,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 541.45,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1228.0,
+      "transit_time_hrs": 32.75,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 602.71,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_GARHI_HARSARU",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 15.5,
+      "transit_time_hrs": 0.41,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 7.61,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TUGHLAKABAD",
+      "target": "PLANT_MARUTI_MANESAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 50.5,
+      "transit_time_hrs": 1.35,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 24.79,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1106.1,
+      "transit_time_hrs": 29.5,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 542.88,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1133.0,
+      "transit_time_hrs": 30.21,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 556.08,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1170.3,
+      "transit_time_hrs": 31.21,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 574.39,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1287.3,
+      "transit_time_hrs": 34.33,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 631.81,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_GARHI_HARSARU",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 69.7,
+      "transit_time_hrs": 1.86,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 34.21,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TUGHLAKABAD",
+      "target": "PLANT_MARUTI_KHARKHODA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 88.4,
+      "transit_time_hrs": 2.36,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 43.39,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 304.4,
+      "transit_time_hrs": 8.12,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 149.4,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 362.3,
+      "transit_time_hrs": 9.66,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 177.82,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 365.8,
+      "transit_time_hrs": 9.75,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 179.54,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 368.7,
+      "transit_time_hrs": 9.83,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 180.96,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_KHODIYAR",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 81.8,
+      "transit_time_hrs": 2.18,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 40.15,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SABARMATI",
+      "target": "PLANT_SUZUKI_HANSALPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 91.5,
+      "transit_time_hrs": 2.44,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 44.91,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 38.2,
+      "transit_time_hrs": 1.02,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 18.75,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 68.1,
+      "transit_time_hrs": 1.82,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 33.42,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 71.3,
+      "transit_time_hrs": 1.9,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 34.99,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 200.9,
+      "transit_time_hrs": 5.36,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 98.6,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TONDIARPET",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 43.7,
+      "transit_time_hrs": 1.17,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 21.45,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_WHITEFIELD",
+      "target": "PLANT_HYUNDAI_CHENNAI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 278.4,
+      "transit_time_hrs": 7.42,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 136.64,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 383.5,
+      "transit_time_hrs": 10.23,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 188.22,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 386.2,
+      "transit_time_hrs": 10.3,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 189.55,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 390.4,
+      "transit_time_hrs": 10.41,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 191.61,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 393.5,
+      "transit_time_hrs": 10.49,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 193.13,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_WHITEFIELD",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 138.8,
+      "transit_time_hrs": 3.7,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 68.12,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TONDIARPET",
+      "target": "PLANT_KIA_PENUKONDA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 383.9,
+      "transit_time_hrs": 10.24,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 188.42,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 336.5,
+      "transit_time_hrs": 8.97,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 165.16,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 363.3,
+      "transit_time_hrs": 9.69,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 178.31,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 385.8,
+      "transit_time_hrs": 10.29,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 189.35,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 388.9,
+      "transit_time_hrs": 10.37,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 190.87,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_WHITEFIELD",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 64.6,
+      "transit_time_hrs": 1.72,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 31.71,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_IRUGUR",
+      "target": "PLANT_TOYOTA_BIDADI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 341.7,
+      "transit_time_hrs": 9.11,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 167.71,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 57.3,
+      "transit_time_hrs": 1.53,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 28.12,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 87.3,
+      "transit_time_hrs": 2.33,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 42.85,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 90.4,
+      "transit_time_hrs": 2.41,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 44.37,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 220.1,
+      "transit_time_hrs": 5.87,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 108.03,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TONDIARPET",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 62.8,
+      "transit_time_hrs": 1.67,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 30.82,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_WHITEFIELD",
+      "target": "PLANT_RNAIPL_ORAGADAM",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 276.1,
+      "transit_time_hrs": 7.36,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 135.51,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 283.7,
+      "transit_time_hrs": 7.57,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 139.24,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 299.5,
+      "transit_time_hrs": 7.99,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 147.0,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 313.4,
+      "transit_time_hrs": 8.36,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 153.82,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 348.0,
+      "transit_time_hrs": 9.28,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 170.8,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SABARMATI",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 42.3,
+      "transit_time_hrs": 1.13,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 20.76,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_KHODIYAR",
+      "target": "PLANT_TATA_SANAND",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 46.7,
+      "transit_time_hrs": 1.25,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 22.92,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 283.4,
+      "transit_time_hrs": 7.56,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 139.09,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 300.5,
+      "transit_time_hrs": 8.01,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 147.49,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 314.4,
+      "transit_time_hrs": 8.38,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 154.31,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 347.7,
+      "transit_time_hrs": 9.27,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 170.65,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SABARMATI",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 43.3,
+      "transit_time_hrs": 1.15,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 21.25,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_KHODIYAR",
+      "target": "PLANT_TATA_SANAND_2",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 47.7,
+      "transit_time_hrs": 1.27,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 23.41,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 352.4,
+      "transit_time_hrs": 9.4,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 172.96,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 559.2,
+      "transit_time_hrs": 14.91,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 274.46,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 631.0,
+      "transit_time_hrs": 16.83,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 309.7,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 714.6,
+      "transit_time_hrs": 19.06,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 350.73,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_WHITEFIELD",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 431.4,
+      "transit_time_hrs": 11.5,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 211.73,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TALEGAON",
+      "target": "PLANT_TATA_DHARWAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 488.6,
+      "transit_time_hrs": 13.03,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 239.81,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 124.8,
+      "transit_time_hrs": 3.33,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 61.25,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 422.2,
+      "transit_time_hrs": 11.26,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 207.22,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 824.8,
+      "transit_time_hrs": 21.99,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 404.81,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 857.0,
+      "transit_time_hrs": 22.85,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 420.62,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TALEGAON",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 22.2,
+      "transit_time_hrs": 0.59,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 10.9,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SANATHNAGAR",
+      "target": "PLANT_SKODA_VW_CHAKAN",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 574.5,
+      "transit_time_hrs": 15.32,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 281.97,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 373.2,
+      "transit_time_hrs": 9.95,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 183.17,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 424.8,
+      "transit_time_hrs": 11.33,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 208.49,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 815.3,
+      "transit_time_hrs": 21.74,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 400.15,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 909.9,
+      "transit_time_hrs": 24.26,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 446.58,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TALEGAON",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 266.8,
+      "transit_time_hrs": 7.11,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 130.95,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_NAGPUR",
+      "target": "PLANT_SKODA_AURANGABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 424.0,
+      "transit_time_hrs": 11.31,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 208.1,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 168.4,
+      "transit_time_hrs": 4.49,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 82.65,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 454.8,
+      "transit_time_hrs": 12.13,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 223.22,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 803.0,
+      "transit_time_hrs": 21.41,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 394.11,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 889.6,
+      "transit_time_hrs": 23.72,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 436.62,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_TALEGAON",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 65.7,
+      "transit_time_hrs": 1.75,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 32.25,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SANATHNAGAR",
+      "target": "PLANT_STELLANTIS_RANJANGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 535.0,
+      "transit_time_hrs": 14.27,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 262.58,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 206.6,
+      "transit_time_hrs": 5.51,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 101.4,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 374.5,
+      "transit_time_hrs": 9.99,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 183.81,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 469.0,
+      "transit_time_hrs": 12.51,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 230.19,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 473.6,
+      "transit_time_hrs": 12.63,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 232.44,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_SABARMATI",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 139.0,
+      "transit_time_hrs": 3.71,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 68.22,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "ICD_KHODIYAR",
+      "target": "PLANT_MG_HALOL",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 149.3,
+      "transit_time_hrs": 3.98,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 73.28,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_TUGHLAKABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1072.1,
+      "transit_time_hrs": 28.59,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 526.19,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_TUGHLAKABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1089.7,
+      "transit_time_hrs": 29.06,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 534.83,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_DADRI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1114.7,
+      "transit_time_hrs": 29.73,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 547.1,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_DADRI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1132.3,
+      "transit_time_hrs": 30.19,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 555.74,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_GARHI_HARSARU",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1046.7,
+      "transit_time_hrs": 27.91,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 513.72,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_GARHI_HARSARU",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1069.1,
+      "transit_time_hrs": 28.51,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 524.72,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_KATHUWAS",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 976.2,
+      "transit_time_hrs": 26.03,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 479.12,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_KATHUWAS",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1035.0,
+      "transit_time_hrs": 27.6,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 507.98,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_KANAKPURA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 809.4,
+      "transit_time_hrs": 21.58,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 397.26,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_KANAKPURA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 873.6,
+      "transit_time_hrs": 23.3,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 428.77,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_LUDHIANA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1141.2,
+      "transit_time_hrs": 30.43,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 560.1,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_LUDHIANA",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1205.5,
+      "transit_time_hrs": 32.15,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 591.66,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_MORADABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1267.6,
+      "transit_time_hrs": 33.8,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 622.14,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_MORADABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1285.2,
+      "transit_time_hrs": 34.27,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 630.78,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_KHODIYAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 293.0,
+      "transit_time_hrs": 7.81,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 143.81,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "ICD_KHODIYAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 313.7,
+      "transit_time_hrs": 8.37,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 153.96,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_SABARMATI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 276.2,
+      "transit_time_hrs": 7.37,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 135.56,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "ICD_SABARMATI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 309.7,
+      "transit_time_hrs": 8.26,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 152.0,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_TALEGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 103.0,
+      "transit_time_hrs": 2.75,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 50.55,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_TALEGAON",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 400.4,
+      "transit_time_hrs": 10.68,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 196.52,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VISAKHAPATNAM",
+      "target": "ICD_NAGPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 787.9,
+      "transit_time_hrs": 21.01,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 386.7,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_NAGPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 796.3,
+      "transit_time_hrs": 21.23,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 390.83,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 315.7,
+      "transit_time_hrs": 8.42,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 154.95,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 338.1,
+      "transit_time_hrs": 9.02,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 165.94,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_COCHIN",
+      "target": "ICD_IRUGUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 199.7,
+      "transit_time_hrs": 5.33,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 98.01,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VOC",
+      "target": "ICD_IRUGUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 352.5,
+      "transit_time_hrs": 9.4,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 173.01,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "ICD_SANATHNAGAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 489.2,
+      "transit_time_hrs": 13.05,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 240.1,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VISAKHAPATNAM",
+      "target": "ICD_SANATHNAGAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 576.4,
+      "transit_time_hrs": 15.37,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 282.9,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "ICD_TONDIARPET",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 6.0,
+      "transit_time_hrs": 0.16,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 2.94,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "ICD_TONDIARPET",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 23.4,
+      "transit_time_hrs": 0.62,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 11.48,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_SABARMATI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 541.9,
+      "transit_time_hrs": 14.45,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 265.97,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_SABARMATI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 442.3,
+      "transit_time_hrs": 11.79,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 217.08,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_KHODIYAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 446.3,
+      "transit_time_hrs": 11.9,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 219.05,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_SABARMATI",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 378.0,
+      "transit_time_hrs": 10.08,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 185.52,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_DEENDAYAL",
+      "target": "ICD_KHODIYAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 382.0,
+      "transit_time_hrs": 10.19,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 187.49,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HALDIA",
+      "target": "ICD_NAGPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1120.2,
+      "transit_time_hrs": 29.87,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 549.8,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HALDIA",
+      "target": "ICD_SANATHNAGAR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1388.2,
+      "transit_time_hrs": 37.02,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 681.33,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KOLKATA",
+      "target": "ICD_NAGPUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1130.5,
+      "transit_time_hrs": 30.15,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 554.85,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KOLKATA",
+      "target": "ICD_MORADABAD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 1356.3,
+      "transit_time_hrs": 36.17,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 665.68,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VOC",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 572.7,
+      "transit_time_hrs": 15.27,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 281.08,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 385.9,
+      "transit_time_hrs": 10.29,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 189.4,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "ICD_IRUGUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 418.0,
+      "transit_time_hrs": 11.15,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 205.16,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_COCHIN",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 514.1,
+      "transit_time_hrs": 13.71,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 252.32,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "ICD_TONDIARPET",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 179.7,
+      "transit_time_hrs": 4.79,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 88.2,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 363.4,
+      "transit_time_hrs": 9.69,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 178.36,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "ICD_TONDIARPET",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 26.6,
+      "transit_time_hrs": 0.71,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 13.06,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 341.3,
+      "transit_time_hrs": 9.1,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 167.51,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VIZHINJAM",
+      "target": "ICD_IRUGUR",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 409.5,
+      "transit_time_hrs": 10.92,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 200.98,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VIZHINJAM",
+      "target": "ICD_WHITEFIELD",
+      "key": "ROAD_0",
+      "mode": "ROAD",
+      "distance_km": 691.7,
+      "transit_time_hrs": 18.45,
+      "capacity_teu_per_day": 8888.9,
+      "base_cost_per_teu": 339.49,
+      "active": true,
+      "provenance": {
+        "distance": "OSRM",
+        "transit": "TRUCK_SPEED",
+        "capacity": "IRC64",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_TUGHLAKABAD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1337.8,
+      "transit_time_hrs": 26.76,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 340.46,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_DADRI",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1380.4,
+      "transit_time_hrs": 27.61,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 351.3,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_GARHI_HARSARU",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1334.8,
+      "transit_time_hrs": 26.7,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 339.69,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_KATHUWAS",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1300.7,
+      "transit_time_hrs": 26.01,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 331.02,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_KANAKPURA",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1172.8,
+      "transit_time_hrs": 23.46,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 298.47,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_LUDHIANA",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1645.2,
+      "transit_time_hrs": 32.9,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 418.69,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_KHODIYAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 558.7,
+      "transit_time_hrs": 11.17,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 142.18,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_TALEGAON",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 103.0,
+      "transit_time_hrs": 4.12,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 26.21,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_JNPA",
+      "target": "ICD_NAGPUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 796.3,
+      "transit_time_hrs": 31.85,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 202.65,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_TUGHLAKABAD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1154.0,
+      "transit_time_hrs": 23.08,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 293.68,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_DADRI",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1196.6,
+      "transit_time_hrs": 23.93,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 304.52,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_GARHI_HARSARU",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1111.0,
+      "transit_time_hrs": 22.22,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 282.74,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_KATHUWAS",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1040.5,
+      "transit_time_hrs": 20.81,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 264.8,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_LUDHIANA",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1205.5,
+      "transit_time_hrs": 24.11,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 306.79,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_KHODIYAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 446.3,
+      "transit_time_hrs": 8.93,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 113.58,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_MUNDRA",
+      "target": "ICD_MORADABAD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1349.5,
+      "transit_time_hrs": 26.99,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 343.43,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "ICD_KATHUWAS",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1120.2,
+      "transit_time_hrs": 22.4,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 285.08,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "ICD_DADRI",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1269.0,
+      "transit_time_hrs": 25.38,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 322.95,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_PIPAVAV",
+      "target": "ICD_SABARMATI",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 309.7,
+      "transit_time_hrs": 6.19,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 78.82,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_KHODIYAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 293.0,
+      "transit_time_hrs": 5.86,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 74.57,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HAZIRA",
+      "target": "ICD_TUGHLAKABAD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1072.1,
+      "transit_time_hrs": 21.44,
+      "capacity_teu_per_day": 720.0,
+      "base_cost_per_teu": 272.84,
+      "active": true,
+      "dedicated_freight_corridor": true,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "ICD_WHITEFIELD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 315.7,
+      "transit_time_hrs": 12.63,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 80.34,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "ICD_IRUGUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 506.8,
+      "transit_time_hrs": 20.27,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 128.98,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_CHENNAI",
+      "target": "ICD_SANATHNAGAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 639.0,
+      "transit_time_hrs": 25.56,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 162.62,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KATTUPALLI",
+      "target": "ICD_WHITEFIELD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 341.3,
+      "transit_time_hrs": 13.65,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 86.86,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KAMARAJAR",
+      "target": "ICD_SANATHNAGAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 643.1,
+      "transit_time_hrs": 25.72,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 163.66,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KRISHNAPATNAM",
+      "target": "ICD_SANATHNAGAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 489.2,
+      "transit_time_hrs": 19.57,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 124.5,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VISAKHAPATNAM",
+      "target": "ICD_SANATHNAGAR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 576.4,
+      "transit_time_hrs": 23.06,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 146.69,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VISAKHAPATNAM",
+      "target": "ICD_NAGPUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 787.9,
+      "transit_time_hrs": 31.52,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 200.51,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_KOLKATA",
+      "target": "ICD_MORADABAD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1356.3,
+      "transit_time_hrs": 54.25,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 345.17,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_HALDIA",
+      "target": "ICD_NAGPUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 1120.2,
+      "transit_time_hrs": 44.81,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 285.08,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_COCHIN",
+      "target": "ICD_IRUGUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 199.7,
+      "transit_time_hrs": 7.99,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 50.82,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_VOC",
+      "target": "ICD_IRUGUR",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 352.5,
+      "transit_time_hrs": 14.1,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 89.71,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    },
+    {
+      "source": "PORT_NEW_MANGALORE",
+      "target": "ICD_WHITEFIELD",
+      "key": "RAIL_0",
+      "mode": "RAIL",
+      "distance_km": 385.9,
+      "transit_time_hrs": 15.44,
+      "capacity_teu_per_day": 360.0,
+      "base_cost_per_teu": 98.21,
+      "active": true,
+      "dedicated_freight_corridor": false,
+      "provenance": {
+        "distance": "OSRM road distance used as rail route-length proxy",
+        "transit": "RAIL_SPEED",
+        "capacity": "DOUBLE_STACK + rail_rakes_per_day parameter",
+        "cost": "FREIGHT_COST"
+      }
+    }
+  ]
+}

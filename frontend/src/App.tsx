@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { asciApi } from "./api/client";
-import { SCENARIO_PRESETS } from "./data/presets";
 import { type PlannerControlsState } from "./components/EventWorkbench";
-import { Sidebar } from "./components/layout/Sidebar";
 import { TopNavbar } from "./components/layout/TopNavbar";
+import { PAGE_META, PageHeader } from "./components/layout/PageHeader";
 import { GlobalSearchModal } from "./components/layout/GlobalSearchModal";
 import { NodeDetailDrawer } from "./components/layout/NodeDetailDrawer";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
@@ -15,19 +14,20 @@ import { SuppliersView } from "./components/SuppliersView";
 import { RiskView } from "./components/RiskView";
 import { OptimizationView } from "./components/OptimizationView";
 import { AnalyticsView } from "./components/AnalyticsView";
+import { RoutePlannerView } from "./components/RoutePlannerView";
 
 import type {
   ActiveWorkspaceTab,
   CanonicalEntity,
+  DataSourcesResponse,
   DisruptionEvent,
   FeedsStatusResponse,
   HealthResponse,
   LLMStatusResponse,
   NetworkEdgeSummary,
   PlanResponse,
+  PortActivityResponse,
 } from "./types/asci";
-
-const INITIAL_PRESET = SCENARIO_PRESETS[0];
 
 export function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
@@ -39,9 +39,21 @@ export function App() {
   const [autoPollEnabled, setAutoPollEnabled] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [planResponse, setPlanResponse] = useState<PlanResponse | null>(null);
+  const [portActivity, setPortActivity] = useState<PortActivityResponse | null>(null);
+  const [dataSources, setDataSources] = useState<DataSourcesResponse | null>(null);
 
-  const [activeTab, setActiveTab] = useState<ActiveWorkspaceTab>("overview");
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [activeTab, setActiveTabState] = useState<ActiveWorkspaceTab>(() => {
+    const requested = new URLSearchParams(window.location.search).get("tab");
+    // The simple route finder is the landing page; every other workspace is one tab away.
+    return requested && requested in PAGE_META ? (requested as ActiveWorkspaceTab) : "routes";
+  });
+  const setActiveTab = useCallback((tab: ActiveWorkspaceTab) => {
+    setActiveTabState(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set("tab", tab);
+    window.history.replaceState(null, "", url);
+    window.scrollTo({ top: 0 });
+  }, []);
   const [searchOpen, setSearchOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
@@ -57,16 +69,15 @@ export function App() {
     message: string;
     kind: "info" | "ok" | "err";
   }>({
-    message:
-      "Ready. South India logistics corridor calibrated (118 nodes, 364 edges). Select an event or run optimization.",
+    message: "Connecting to the backend…",
     kind: "info",
   });
 
   const [controls, setControls] = useState<PlannerControlsState>({
-    headline: INITIAL_PRESET.headline,
-    rawText: INITIAL_PRESET.text,
-    trustTier: INITIAL_PRESET.trustTier,
-    affectedEntityIds: INITIAL_PRESET.affectedIds,
+    headline: "",
+    rawText: "",
+    trustTier: "TIER_B",
+    affectedEntityIds: [],
     riskMode: "CVAR",
     propagationTier: 2,
     solverType: "OR_TOOLS",
@@ -156,10 +167,20 @@ export function App() {
         if (!active) return;
         setHealth(h);
         setLlmStatus(l);
-        setEntities(reg);
+        // The API names node capacity `capacity_teu_per_day`; keep the legacy field in sync for older views.
+        setEntities(
+          reg.map((e) => ({ ...e, daily_capacity_teu: e.capacity_teu_per_day ?? e.daily_capacity_teu ?? null }))
+        );
         setBaseEdges(net.edges);
         setEvents(evs);
         setFeedsStatus(fs);
+        setStatusBanner({
+          message: `Ready. ${h.corridor}: ${net.node_count} nodes, ${net.edge_count} links. Sync feeds to pull live disruption reports.`,
+          kind: "info",
+        });
+        // Measured data and provenance load in the background so the desk is usable immediately.
+        void asciApi.getPortActivity().then((pa) => active && setPortActivity(pa)).catch(() => undefined);
+        void asciApi.getDataSources().then((ds) => active && setDataSources(ds)).catch(() => undefined);
 
         if (fs.poll_interval_seconds > 0) {
           setAutoPollEnabled(true);
@@ -195,18 +216,27 @@ export function App() {
     });
     try {
       const rep = await asciApi.pollLiveFeeds();
-      const [evs, fs] = await Promise.all([
+      const [evs, fs, pa] = await Promise.all([
         refreshEvents(),
         asciApi.getFeedsStatus(),
+        asciApi.getPortActivity().catch(() => null),
       ]);
       setFeedsStatus(fs);
+      if (pa) setPortActivity(pa);
       const topEv = pickTopActiveEvent(evs);
       if (topEv) {
         await runPlanForEvent(topEv.event_id);
       }
+      const statuses = rep.source_statuses ?? [];
+      const offline = statuses
+        .filter((s) => s.fetch_mode === "unavailable")
+        .map((s) => s.source);
       setStatusBanner({
-        message: `Live Poll: fetched ${rep.signals_collected} signals -> ${rep.events_persisted} corridor events (${evs.length} total). Optimized ${topEv ? topEv.primary_entity_id : "corridor"}.`,
-        kind: "ok",
+        message:
+          `Live sync: ${rep.signals_collected} reports -> ${rep.events_persisted} network events (${evs.length} total).` +
+          (topEv ? ` Planned ${topEv.primary_entity_id}.` : " No report touched a network node.") +
+          (offline.length ? ` Unreachable: ${offline.join(", ")}.` : ""),
+        kind: statuses.length > 0 && offline.length === statuses.length ? "err" : "ok",
       });
     } catch (err) {
       setStatusBanner({
@@ -237,39 +267,14 @@ export function App() {
       kind: "info",
     });
     try {
-      const isMichaungBatch =
-        cfg.headline === INITIAL_PRESET.headline &&
-        (INITIAL_PRESET.incidents?.length ?? 0) > 0;
-
-      if (isMichaungBatch && INITIAL_PRESET.incidents) {
+      if (!cfg.headline.trim() && !cfg.rawText.trim()) {
         setStatusBanner({
-          message: `Generating ${INITIAL_PRESET.incidents.length} port-specific Cyclone Michaung disruptions across the East Coast...`,
-          kind: "info",
+          message: "Paste a real disruption report (headline or text) before ingesting.",
+          kind: "err",
         });
-        const createdEvents = [];
-        for (const inc of INITIAL_PRESET.incidents) {
-          const created = await asciApi.ingestEvent({
-            raw_headline: inc.headline,
-            raw_text: inc.text,
-            trust_tier: inc.trustTier,
-            primary_entity_id: inc.primaryEntityId,
-            affected_entity_ids: inc.affectedEntityIds,
-            event_type: inc.eventType,
-            severity: inc.severity,
-            estimated_duration_days: inc.estimatedDurationDays,
-            enable_llm: false,
-            llm_provider: cfg.llmProvider,
-          });
-          createdEvents.push(created);
-        }
-        await refreshEvents();
-        setActiveTab("overview");
-        if (createdEvents[0]) {
-          await runPlanForEvent(createdEvents[0].event_id, cfg);
-        }
+        setBusy(false);
         return;
       }
-
       const ev = await asciApi.ingestEvent({
         raw_headline: cfg.headline,
         raw_text: cfg.rawText,
@@ -290,21 +295,6 @@ export function App() {
       });
       setBusy(false);
     }
-  };
-
-  const handleRunMichaungDemo = () => {
-    const nextControls: PlannerControlsState = {
-      ...controls,
-      headline: INITIAL_PRESET.headline,
-      rawText: INITIAL_PRESET.text,
-      trustTier: INITIAL_PRESET.trustTier,
-      affectedEntityIds: INITIAL_PRESET.affectedIds,
-      riskMode: "CVAR",
-      propagationTier: 2,
-      enableLlm: true,
-    };
-    setControls(nextControls);
-    void handleIngestAndPlan(nextControls);
   };
 
   const handleRecordDecision = async (
@@ -486,9 +476,10 @@ export function App() {
     const target =
       events.find((e) => e.event_id === selectedEventId) ??
       pickTopActiveEvent(events);
+    // With no event yet, pull live reports first; there is no canned scenario to fall back on.
     if (target) void runPlanForEvent(target.event_id);
-    else handleRunMichaungDemo();
-  }, [events, selectedEventId, pickTopActiveEvent, runPlanForEvent]);
+    else void handlePollLive();
+  }, [events, selectedEventId, pickTopActiveEvent, runPlanForEvent, handlePollLive]);
 
   const activeDisruptionCount = events.filter(
     (e) => e.status === "NEW" || e.status === "UPDATED"
@@ -507,30 +498,11 @@ export function App() {
       : activeTab;
 
   return (
-    <div
-      className={`min-h-screen w-full grid transition-[grid-template-columns] duration-200 ${
-        sidebarCollapsed
-          ? "grid-cols-[76px_minmax(0,1fr)]"
-          : "grid-cols-[260px_minmax(0,1fr)]"
-      } bg-transparent text-light-text-primary dark:text-dark-text-primary`}
-    >
-      {/* 1. Left Enterprise Sidebar (Column 1 of Grid) */}
-      <Sidebar
-        activeTab={normalizedTab}
-        onSelectTab={setActiveTab}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-        health={health}
-        nodeCount={entities.length}
-        edgeCount={baseEdges.length}
-        disruptionCount={activeDisruptionCount}
-      />
-
-      {/* 2. Main Workspace (Column 2 of Grid - Automatically Resizes) */}
-      <div className="flex flex-col min-w-0 h-screen overflow-y-auto">
-        {/* Top Navbar */}
+    <div className="min-h-screen w-full text-ink-primary">
+      <div className="flex min-w-0 flex-col">
         <TopNavbar
           activeTab={normalizedTab}
+          onSelectTab={setActiveTab}
           health={health}
           llmStatus={llmStatus}
           feedsStatus={feedsStatus}
@@ -540,16 +512,23 @@ export function App() {
           onOpenSearch={() => setSearchOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
           onPollLive={() => void handlePollLive()}
-          onRunMichaungDemo={handleRunMichaungDemo}
           onRunOptimization={runSelectedOrTopOptimization}
           autoPollEnabled={autoPollEnabled}
           onToggleAutoPoll={() => setAutoPollEnabled((prev) => !prev)}
           busy={busy}
-          collapsedSidebar={sidebarCollapsed}
         />
 
-        {/* Dynamic Page Views */}
-        <main className="flex-1 p-5 max-w-[1720px] w-full mx-auto">
+        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-16 pt-8 sm:px-6">
+          <PageHeader tab={normalizedTab} />
+          {normalizedTab === "routes" && (
+            <RoutePlannerView
+              entities={entities}
+              feedsStatus={feedsStatus}
+              onSyncFeeds={() => void handlePollLive()}
+              busy={busy}
+            />
+          )}
+
           {normalizedTab === "overview" && (
             <OverviewPage
               entities={entities}
@@ -557,6 +536,7 @@ export function App() {
               events={events}
               planResponse={planResponse}
               feedsStatus={feedsStatus}
+              portActivity={portActivity}
               statusBanner={statusBanner}
               onOpenTab={setActiveTab}
               onRunOptimization={runSelectedOrTopOptimization}
@@ -595,6 +575,8 @@ export function App() {
             <ForecastingView
               entities={entities}
               planResponse={planResponse}
+              portActivity={portActivity}
+              feedsStatus={feedsStatus}
             />
           )}
 
@@ -602,6 +584,8 @@ export function App() {
             <SuppliersView
               entities={entities}
               feedsStatus={feedsStatus}
+              portActivity={portActivity}
+              events={events}
             />
           )}
 
@@ -649,12 +633,20 @@ export function App() {
             <AnalyticsView
               entities={entities}
               planResponse={planResponse}
+              dataSources={dataSources}
             />
           )}
         </main>
+
+        <footer className="mx-auto w-full max-w-[1480px] border-t border-paper-line px-4 py-6 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-ink-muted">
+            <span>ASCI v{health?.version ?? "3.0"} · {health?.corridor ?? "India automotive logistics network"}</span>
+            <span>OR-Tools + HiGHS · L1–L3 verifier · cited briefings</span>
+          </div>
+        </footer>
       </div>
 
-      {/* 3. Global Search Modal (Ctrl+K) */}
+      {/* Global Search Modal (Ctrl+K) */}
       <GlobalSearchModal
         isOpen={searchOpen}
         onClose={() => setSearchOpen(false)}

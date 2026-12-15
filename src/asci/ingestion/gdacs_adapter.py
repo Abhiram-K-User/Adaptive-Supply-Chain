@@ -8,7 +8,9 @@ from __future__ import annotations
 import json
 import logging
 import os
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,7 @@ from asci.core.state import DisruptionEventType, RawSignal, TrustTier
 from asci.ingestion.base import default_feeds_dir
 
 GDACS_API_URL = "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH"
+GDACS_RSS_URL = "https://www.gdacs.org/xml/rss.xml"
 
 
 class GDACSAdapter:
@@ -38,6 +41,7 @@ class GDACSAdapter:
             else (float(env_timeout) if env_timeout else 6.0)
         )
         self.api_url = os.environ.get("ASCI_GDACS_API_URL") or GDACS_API_URL
+        self.rss_url = os.environ.get("ASCI_GDACS_RSS_URL") or GDACS_RSS_URL
         self.last_fetch_mode: str = "uninitialized"
         self.last_error: str | None = None
         self.last_fetched_at: str | None = None
@@ -60,6 +64,16 @@ class GDACSAdapter:
             except (httpx.HTTPError, ValueError) as exc:
                 data = None
                 self.last_error = f"{type(exc).__name__}: {exc}"
+            if data is None:
+                # The GDACS JSON API is often unreachable from some networks; the public RSS feed
+                # carries the same live alerts, so try it before giving up.
+                try:
+                    data = self._fetch_rss_as_features()
+                    self.last_fetch_mode = "live_rss"
+                    self.last_error = None
+                except (httpx.HTTPError, ValueError, ET.ParseError) as rss_exc:
+                    self.last_error = f"{self.last_error}; RSS {type(rss_exc).__name__}: {rss_exc}"
+                    data = None
 
         if data is None:
             if not use_fallback and not allow_fallback:
@@ -74,6 +88,53 @@ class GDACSAdapter:
 
         self.last_fetched_at = datetime.now(UTC).isoformat()
         return self.parse_feature_collection(data)
+
+    def _fetch_rss_as_features(self) -> dict[str, Any]:
+        """Fetch the live GDACS RSS feed and convert India-relevant items to a GeoJSON feature collection."""
+        resp = httpx.get(self.rss_url, headers={"User-Agent": "ASCI-Control-Tower/2.0"},
+                         timeout=max(self.timeout_sec, 15.0), follow_redirects=True)
+        resp.raise_for_status()
+        return self.rss_to_feature_collection(resp.text)
+
+    @staticmethod
+    def rss_to_feature_collection(xml_text: str) -> dict[str, Any]:
+        """Convert GDACS RSS XML into the feature-collection shape returned by the JSON API."""
+        ns = {"gdacs": "http://www.gdacs.org", "geo": "http://www.w3.org/2003/01/geo/wgs84_pos#"}
+        root = ET.fromstring(xml_text)
+        features: list[dict[str, Any]] = []
+        for item in root.iter("item"):
+            def g(tag: str) -> str:
+                el = item.find(tag, ns)
+                return (el.text or "").strip() if el is not None and el.text else ""
+
+            event_type = g("gdacs:eventtype").upper()
+            alert = g("gdacs:alertlevel") or "Green"
+            if event_type not in ("TC", "FL", "EQ") or (event_type == "EQ" and alert.lower() == "green"):
+                continue
+            try:
+                lat, lon = float(g("geo:Point/geo:lat")), float(g("geo:Point/geo:long"))
+            except ValueError:
+                continue
+            iso3 = g("gdacs:iso3").upper()
+            in_region = 5.0 <= lat <= 37.5 and 67.0 <= lon <= 98.0
+            if "IND" not in iso3 and not (event_type == "TC" and in_region):
+                continue
+            features.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [lon, lat]},
+                "properties": {
+                    "eventid": f"{event_type}{g('gdacs:eventid')}_{g('gdacs:episodeid')}",
+                    "eventtype": event_type,
+                    "alertlevel": alert,
+                    "name": g("title"),
+                    "description": g("description") or g("title"),
+                    "fromdate": _rfc822_to_iso(g("gdacs:fromdate")),
+                    "todate": _rfc822_to_iso(g("gdacs:todate")),
+                    "url": g("link") or None,
+                    "country": g("gdacs:country"),
+                },
+            })
+        return {"type": "FeatureCollection", "features": features}
 
     @staticmethod
     def parse_feature_collection(payload: dict[str, Any]) -> list[RawSignal]:
@@ -185,6 +246,16 @@ def _extract_url(raw_url: Any) -> str | None:
             if isinstance(val, str) and val.strip():
                 return val.strip()
     return None
+
+
+def _rfc822_to_iso(val: str) -> str | None:
+    if not val:
+        return None
+    try:
+        dt = parsedate_to_datetime(val)
+    except (TypeError, ValueError):
+        return None
+    return (dt if dt.tzinfo else dt.replace(tzinfo=UTC)).isoformat()
 
 
 def _parse_iso(val: Any) -> datetime | None:

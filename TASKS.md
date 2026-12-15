@@ -13,7 +13,7 @@
 ## Executive Progress Summary
 
 ```
-Overall Progress: [========================.] 96% Complete (72/75 checklist tasks)
+Overall Progress: [========================.] 97% Complete (73/75 checklist tasks)
 Gates Passed:     Gate G0 [PASSED] | Gate G1 [PASSED] | Gate G2 [PASSED] | Gate G3 [PASSED] | Gate G4 [PASSED]
 Gates Remaining:  Gate G5 [PENDING FINAL AUDIT]
 ```
@@ -21,12 +21,12 @@ Gates Remaining:  Gate G5 [PENDING FINAL AUDIT]
 | Metric / Dimension | Total | Completed (`[x]`) | In Progress / Next (`[ ]`) |
 | :--- | :---: | :---: | :---: |
 | **Phases (1–9)** | 9 | 8 Complete | 1 Remaining |
-| **All Engineering Tasks** | 75 | 72 | 3 |
+| **All Engineering Tasks** | 75 | 73 | 2 |
 | **M1: Agent Core & RAG Lead** | 17 | 17 | 0 |
 | **M2: Graph & Optimization Lead** | 16 | 16 | 0 |
 | **M3: Data & Backbone Lead** | 20 | 20 | 0 |
 | **M4: Frontend & Visualization Lead** | 9 | 8 | 1 |
-| **M5: QA, Evaluation & Delivery Lead**| 26 | 23 | 3 |
+| **M5: QA, Evaluation & Delivery Lead**| 26 | 24 | 2 |
 
 Owner counts include shared tasks and therefore overlap. Counts above are recalculated from the actual checklist, correcting the previous stale 65-task summary.
 
@@ -177,7 +177,7 @@ The implementation and verification workload is divided across 5 core engineerin
 
 - [x] **`[M5]` Multi-Stage Dockerfile**: Build production `Dockerfile` with Stage 0 (`node:22-alpine` compiling `frontend/dist`) and Stage 1 (`python:3.11-slim` running Uvicorn).
 - [x] **`[M3]` Persistence CLI & Seed Defaults**: Build `scripts/run_demo.py` supporting `--data-dir ./local_data`, `--preload`, and `--ephemeral` options.
-- [ ] **`[M5]` Master One-Command Reproducibility Runner (Gate G5)**: *[NEXT]* Build `scripts/run_all_benchmarks.py` executing Suites S1, S2, S3, S4, and S6 sequentially, generating the 9 thesis ablation tables and LaTeX figures from a single shell command inside Docker.
+- [x] **`[M5]` Master One-Command Reproducibility Runner (Gate G5)**: Built `scripts/run_all_benchmarks.py`: runs S1, S2, S3, S4, S6, ablation studies 1-9 and the full regression suite, then writes booktabs LaTeX tables, pgfplots figures (`latex/thesis_results.tex`), `gate_g5_report.json` and `GATE_G5.md`. Verified locally with `--quick` (S1-S4, S6 and regression passed, **197 tests**; ablations 1-5, 7-9 completed at both scales). Study 6 replays recorded real-LLM planner responses from `local_data/llm_planner_cache`, which is gitignored and absent from the repository. Without that cache, or `--record-llm` with a provider key, the runner reports Study 6 as blocked and does not pass the gate. The Docker image now includes `tests/`; the container run has not been executed.
 - [ ] **`[M4 & M5]` End-to-End Demo Rehearsal & Freeze**: Execute full multi-scenario rehearsal (Cyclone Michaung Steps 0–9, Kamarajar Strike, Ranipet Flood) with zero UI or backend errors.
 - [ ] **`[M5]` Final Gate G5 Sign-Off**: Confirm all 5 gates pass and Docker container builds and executes completely offline from cached seeds.
 

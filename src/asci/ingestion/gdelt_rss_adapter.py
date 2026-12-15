@@ -91,16 +91,41 @@ class GDELTRSSAdapter:
         "warning",
     }
 
+    # National search terms used when the registry spans India (scale v2_india).
+    NATIONAL_RSS_QUERIES: tuple[str, ...] = (
+        "(port OR container OR freight OR cargo OR shipping) (strike OR cyclone OR flood OR closure OR "
+        "congestion OR suspended OR disruption OR shutdown) India when:7d",
+        "(highway OR NH OR expressway OR truckers OR transporters) (blocked OR closed OR flood OR landslide OR "
+        "strike OR blockade OR protest) India when:7d",
+        "(Maruti OR Hyundai OR \"Tata Motors\" OR Mahindra OR Toyota OR Kia OR Skoda OR \"auto plant\") "
+        "(strike OR shutdown OR flood OR halt OR suspended OR fire OR protest) India when:7d",
+    )
+    NATIONAL_GDELT_QUERY = (
+        "(port OR highway OR freight OR container OR \"car plant\") "
+        "(strike OR flood OR cyclone OR closure OR blockade) sourcecountry:india"
+    )
+
     def __init__(
         self,
         fallback_path: str | Path | None = None,
         registry: CanonicalEntityRegistry | None = None,
         timeout_sec: float | None = None,
+        national: bool = False,
     ) -> None:
         self.fallback_path = (
             Path(fallback_path) if fallback_path else default_feeds_dir() / "gdelt_news_sample.json"
         )
         self.registry = registry or get_canonical_registry()
+        self.national = national
+        # Relevance keywords: the legacy corridor list plus every registry name, alias and state,
+        # so the filter follows whatever network is loaded instead of a fixed region.
+        registry_terms = {
+            term.strip().lower()
+            for ent in self.registry.all_entities().values()
+            for term in (ent.name, ent.region, *ent.aliases)
+            if term and len(term.strip()) >= 4
+        }
+        self.corridor_keywords: set[str] = set(self.CORRIDOR_KEYWORDS) | registry_terms
         env_timeout = os.environ.get("ASCI_FEED_TIMEOUT_SECONDS")
         self.timeout_sec = (
             timeout_sec
@@ -113,7 +138,7 @@ class GDELTRSSAdapter:
         self.last_error: str | None = None
         self.last_fetched_at: str | None = None
 
-    def fetch(self, use_fallback: bool = True) -> list[RawSignal]:
+    def fetch(self, use_fallback: bool = True, *, allow_fallback: bool = True) -> list[RawSignal]:
         """Fetch and relevance-filter articles from GDELT, live India News RSS, or local archive."""
         payload: dict[str, Any] | None = None
         self.last_error = None
@@ -125,7 +150,8 @@ class GDELTRSSAdapter:
                 resp = httpx.get(
                     self.gdelt_url,
                     params={
-                        "query": "(Chennai OR Ennore OR Oragadam OR Krishnapatnam OR Cochin) (port OR strike OR flood OR cyclone)",
+                        "query": self.NATIONAL_GDELT_QUERY if self.national else
+                        "(Chennai OR Ennore OR Oragadam OR Krishnapatnam OR Cochin) (port OR strike OR flood OR cyclone)",
                         "mode": "ArtList",
                         "format": "json",
                         "maxrecords": "20",
@@ -136,26 +162,39 @@ class GDELTRSSAdapter:
                 resp.raise_for_status()
                 payload = resp.json()
                 self.last_fetch_mode = "live_gdelt"
+                if not payload.get("articles"):
+                    payload = None  # an empty GDELT answer should not suppress the news RSS query
             except (httpx.HTTPError, ValueError) as exc:
                 self.last_error = f"GDELT {type(exc).__name__}: {exc}"
                 payload = None
 
             # 2. Live Google News India RSS backup if GDELT times out / unavailable
             if payload is None:
+                # Disruption terms only, past 7 days: generic "port"/"cargo" terms alone let
+                # routine trade news fill the feed and crowd out disruptions.
+                env_query = os.environ.get("ASCI_NEWS_RSS_QUERY")
+                queries = (
+                    [env_query] if env_query
+                    else list(self.NATIONAL_RSS_QUERIES) if self.national
+                    else ["(Chennai OR Ennore OR Kamarajar OR Kattupalli OR Krishnapatnam OR Tuticorin "
+                          "OR Cochin OR Hosur OR Sriperumbudur OR NH48) (cyclone OR flood OR rain OR "
+                          "strike OR congestion OR closure OR disruption OR suspended) when:7d"]
+                )
                 try:
-                    rss_resp = httpx.get(
-                        self.rss_url,
-                        params={
-                            "q": "(Chennai OR Ennore OR Krishnapatnam OR Tuticorin OR Cochin OR NH48) (port OR cyclone OR flood OR strike OR cargo)",
-                            "hl": "en-IN",
-                            "gl": "IN",
-                            "ceid": "IN:en",
-                        },
-                        headers=headers,
-                        timeout=self.timeout_sec,
-                    )
-                    rss_resp.raise_for_status()
-                    rss_articles = self._parse_rss_xml(rss_resp.text)
+                    rss_articles: list[dict[str, Any]] = []
+                    seen_ids: set[str] = set()
+                    for query in queries:
+                        rss_resp = httpx.get(
+                            self.rss_url,
+                            params={"q": query, "hl": "en-IN", "gl": "IN", "ceid": "IN:en"},
+                            headers=headers,
+                            timeout=self.timeout_sec,
+                        )
+                        rss_resp.raise_for_status()
+                        for art in self._parse_rss_xml(rss_resp.text):
+                            if art["article_id"] not in seen_ids:
+                                seen_ids.add(art["article_id"])
+                                rss_articles.append(art)
                     payload = {"articles": rss_articles}
                     self.last_fetch_mode = "live_rss"
                     self.last_error = None
@@ -168,6 +207,10 @@ class GDELTRSSAdapter:
                     payload = None
 
         if payload is None:
+            if not use_fallback and not allow_fallback:
+                self.last_fetch_mode = "unavailable"
+                self.last_fetched_at = datetime.now(UTC).isoformat()
+                return []
             self.last_fetch_mode = "fallback"
             if not self.fallback_path.exists():
                 return []
@@ -182,7 +225,7 @@ class GDELTRSSAdapter:
         """Parse Google News / generic RSS 2.0 XML into article dicts."""
         root = ET.fromstring(xml_text)
         articles: list[dict[str, Any]] = []
-        for item in root.findall(".//item")[:20]:
+        for item in root.findall(".//item")[:40]:
             title = html.unescape((item.findtext("title") or "").strip())
             desc_raw = html.unescape((item.findtext("description") or "").strip())
             desc_clean = _HTML_TAG_RE.sub(" ", desc_raw).strip()
@@ -212,7 +255,7 @@ class GDELTRSSAdapter:
         has_disruption = any(dk in lowered for dk in self.DISRUPTION_KEYWORDS)
         if not has_disruption:
             return False
-        if any(kw in lowered for kw in self.CORRIDOR_KEYWORDS):
+        if any(re.search(rf"(?<![a-z]){re.escape(kw)}(?![a-z])", lowered) for kw in self.corridor_keywords):
             return True
         matches = self.registry.resolve_entities(text, min_score=0.82)
         return len(matches) > 0

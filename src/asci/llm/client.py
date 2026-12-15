@@ -56,7 +56,9 @@ class LLMConfig(BaseModel):
     model: str | None = None
     api_key: str | None = None
     base_url: str | None = None
-    timeout_seconds: float = Field(default=15.0, ge=1.0, le=60.0)
+    # ASCI_LLM_TIMEOUT_SECONDS lets slow local models (e.g. Ollama on CPU/GPU split) be used for recording.
+    timeout_seconds: float = Field(
+        default_factory=lambda: float(os.environ.get("ASCI_LLM_TIMEOUT_SECONDS") or 15.0), ge=1.0, le=600.0)
 
 
 class LLMCompletionResult(BaseModel):

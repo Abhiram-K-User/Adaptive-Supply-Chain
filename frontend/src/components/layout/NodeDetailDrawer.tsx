@@ -278,7 +278,7 @@ export function NodeDetailDrawer({
   const entityName = entity?.name ?? planNode?.data.label ?? nodeId;
   const entityType = entity?.entity_type ?? planNode?.data.entity_type ?? "NODE";
   const entityRoleLabel = ENTITY_ROLE_LABELS[entityType] ?? "Logistics Facility";
-  const region = entity?.region ?? planNode?.data.region ?? "South India Corridor";
+  const region = entity?.region ?? planNode?.data.region ?? "India";
 
   const entityNameMap = new Map<string, string>(
     entities.map((e) => [e.id, e.name])
@@ -665,7 +665,7 @@ export function NodeDetailDrawer({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => onRunPlanForEvent(ev.event_id)}
-                                className="inline-flex items-center gap-1 rounded-md bg-[#101C2C] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+                                className="inline-flex items-center gap-1 rounded-md bg-[#1B1B18] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
                               >
                                 {busy && mitigatingEventId !== ev.event_id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -864,7 +864,7 @@ export function NodeDetailDrawer({
                   onClose();
                   onOpenWhatIf();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#101C2C] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition dark:bg-accent-cyan dark:text-[#090D14] dark:hover:bg-cyan-400"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Open Route Planner &amp; Simulator</span>

@@ -6,6 +6,7 @@ evidence search, network topology, and canonical registry queries.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import random
 import uuid
@@ -22,12 +23,13 @@ from pydantic import BaseModel, Field
 
 from asci.api.evaluations import evaluation_router
 from asci.core.contracts import PipelineConfig
-from asci.core.registry import get_canonical_registry
+from asci.core.registry import EntityType, get_canonical_registry
 from asci.core.state import (
     DashboardPayload,
     DisruptionEvent,
     DisruptionEventType,
     EventStatus,
+    EvidenceItem,
     MitigationPlan,
     PipelineState,
     PipelineStatus,
@@ -214,7 +216,7 @@ def create_app(
 
     api = FastAPI(
         title="Adaptive Supply Chain Intelligence Platform API",
-        description="Agentic-RAG Decision Support for South India Automotive Logistics Corridor",
+        description="Agentic-RAG Decision Support for India's automotive logistics network",
         version="2.0.0",
         lifespan=lifespan,
     )
@@ -228,7 +230,7 @@ def create_app(
     api.include_router(evaluation_router(Path(os.environ.get("ASCI_EVALUATION_DIR", "local_data/review/ablations"))))
 
     resolved_scale = network_scale or os.environ.get("ASCI_NETWORK_SCALE", "v0_core")
-    if resolved_scale not in ("v0_core", "v1_corridor"):
+    if resolved_scale not in ("v0_core", "v1_corridor", "v2_india"):
         resolved_scale = "v0_core"
 
     if data_dir is not None and str(data_dir).strip():
@@ -249,7 +251,10 @@ def create_app(
     event_store = SQLiteEventStore(db_path=event_db, registry=registry)
     decision_store = DecisionTraceStore(db_path=decision_db, jsonl_trace_path=trace_jsonl)
     graph_store = CorridorGraphStore.load_from_json(registry=registry, network_scale=resolved_scale)
-    vector_store = SemanticVectorStore(registry=registry)
+    # The bundled playbook corpus is authored benchmark material for the South India graphs. The
+    # national network starts with no evidence and indexes only real ingested reports and
+    # operator-approved decisions.
+    vector_store = SemanticVectorStore(registry=registry, load_default_corpus=resolved_scale != "v2_india")
     timeseries_store = TimeSeriesStore(db_path=ts_db, registry=registry)
 
     stage_a = StageAEventPerception(registry=registry)
@@ -322,8 +327,12 @@ def create_app(
         """Health check endpoint confirming API status and corridor scope."""
         return {
             "status": "healthy",
-            "corridor": "South India Automotive Logistics Corridor",
-            "version": "2.0.0",
+            "corridor": (
+                "India National Automotive Logistics Network"
+                if resolved_scale == "v2_india"
+                else "South India Automotive Logistics Corridor (benchmark graph)"
+            ),
+            "version": "3.0.0" if resolved_scale == "v2_india" else "2.0.0",
             "network_scale": resolved_scale,
             "persistence": "sqlite_file" if data_dir else "in_memory",
         }
@@ -343,6 +352,9 @@ def create_app(
                 "target": v,
                 "mode": attrs.get("mode", "ROAD"),
                 "distance_km": attrs.get("distance_km", 0.0),
+                "transit_time_hrs": attrs.get("transit_time_hrs"),
+                "capacity_teu_per_day": attrs.get("capacity_teu_per_day"),
+                "base_cost_per_teu": attrs.get("base_cost_per_teu"),
             }
             for u, v, attrs in graph_store.get_all_edges()
         ]
@@ -443,10 +455,37 @@ def create_app(
             status=saved_event.status,
         )
 
+    def _index_signal_as_evidence(sig: RawSignal, parsed: DisruptionEvent) -> None:
+        """Index a real ingested report so planning can cite it (source, date and URL are kept)."""
+        digest = hashlib.sha1(sig.signal_id.encode("utf-8")).hexdigest()[:10].upper()
+        publisher = str(sig.metadata.get("source") or sig.source_feed)
+        snippet = f"{sig.raw_headline}. {sig.raw_text}".strip()
+        if sig.source_url:
+            snippet = f"{snippet} (source: {sig.source_url})"
+        try:
+            vector_store.add_document(
+                EvidenceItem(
+                    citation_id=f"CIT_LIVE_{digest}",
+                    source=f"{publisher} ({sig.source_feed})",
+                    trust_tier=sig.trust_tier,
+                    entity_ids=[eid for eid in parsed.affected_entity_ids if registry.validate_id(eid)][:6],
+                    snippet=snippet[:1200],
+                    publication_date=sig.published_at.date().isoformat(),
+                    supported_claims=[sig.raw_headline[:240]],
+                    region=registry.get(parsed.primary_entity_id).region,
+                    hazard_types=[parsed.event_type],
+                    untrusted_quoted=True,
+                )
+            )
+        except ValueError:
+            pass
+
     def _run_feed_ingestion(use_fallback: bool) -> ReplayIngestResponse:
+        national = resolved_scale == "v2_india"
         gdacs_adapter = GDACSAdapter()
-        gdelt_adapter = GDELTRSSAdapter(registry=registry)
-        weather_adapter = IMDWeatherAdapter()
+        gdelt_adapter = GDELTRSSAdapter(registry=registry, national=national)
+        # On the national network every port, ICD and plant is a weather monitoring point.
+        weather_adapter = IMDWeatherAdapter(registry=registry if national else None)
         portwatch_adapter = PortWatchAnomalyDetector(
             timeseries_store=timeseries_store,
             registry=registry,
@@ -464,7 +503,9 @@ def create_app(
         persisted_by_id: dict[str, DisruptionEvent] = {}
 
         for label, adapter in adapter_specs:
-            sigs = adapter.fetch(use_fallback=use_fallback)
+            # A live poll must only ingest real feed data: a source that is unreachable is
+            # reported as "unavailable" instead of silently substituting bundled sample alerts.
+            sigs = adapter.fetch(use_fallback=use_fallback, allow_fallback=use_fallback)
             all_signals.extend(sigs)
             grounded_count = 0
             for sig in sigs:
@@ -475,6 +516,8 @@ def create_app(
                 merged = event_store.upsert_with_corroboration(parsed)
                 persisted_by_id[merged.event_id] = merged
                 grounded_count += 1
+                if not use_fallback:
+                    _index_signal_as_evidence(sig, parsed)
 
             source_statuses.append(
                 {
@@ -519,8 +562,263 @@ def create_app(
 
     @api.get("/feeds/status", tags=["Events"])
     def get_feeds_status() -> dict[str, Any]:
-        """Return live/replay ingestion feed status and South India weather telemetry."""
+        """Return live/replay ingestion feed status and network weather telemetry."""
         return dict(feed_status_cache)
+
+    port_activity_state: dict[str, Any] = {"fetched_at": None, "error": None}
+
+    @api.get("/ports/activity", tags=["Network"])
+    def get_port_activity(days: int = Query(default=30, ge=3, le=60)) -> dict[str, Any]:
+        """Measured daily vessel calls per port (IMF PortWatch AIS) with baseline and anomaly score.
+
+        Loads the live PortWatch series on first use; later live feed syncs keep it current.
+        Returns empty series (with the error) when PortWatch is unreachable; nothing is synthesised.
+        """
+        ports = sorted(registry.get_by_type(EntityType.PORT), key=lambda e: e.id)
+        has_obs = any(timeseries_store.query_recent_series(p.id, window_days=1) for p in ports)
+        if not has_obs and port_activity_state["fetched_at"] is None:
+            detector = PortWatchAnomalyDetector(timeseries_store=timeseries_store, registry=registry)
+            try:
+                detector.fetch(use_fallback=False, allow_fallback=False)
+                port_activity_state["error"] = detector.last_error
+            except (ValueError, OSError) as exc:
+                port_activity_state["error"] = f"{type(exc).__name__}: {exc}"
+            port_activity_state["fetched_at"] = datetime.now(UTC).isoformat()
+
+        rows: list[dict[str, Any]] = []
+        by_date: dict[str, float] = {}
+        for p in ports:
+            series = timeseries_store.query_recent_series(p.id, window_days=days)
+            baseline = p.metadata.get("baseline_daily_vessel_calls")
+            prior = [o.vessel_calls for o in series[:-1]]
+            z = drop = None
+            if len(prior) >= 3:
+                mean_c = sum(prior) / len(prior)
+                std_c = max(0.35, (sum((c - mean_c) ** 2 for c in prior) / len(prior)) ** 0.5)
+                z = round((series[-1].vessel_calls - mean_c) / std_c, 2)
+                drop = round(max(0.0, 1.0 - series[-1].vessel_calls / mean_c), 3) if mean_c > 0 else None
+            for o in series:
+                by_date[o.obs_date] = by_date.get(o.obs_date, 0.0) + o.vessel_calls
+            rows.append({
+                "id": p.id, "name": p.name, "region": p.region,
+                "annual_teu": p.metadata.get("annual_teu"),
+                "capacity_teu_per_day": p.capacity_teu_per_day,
+                "capacity_basis": p.metadata.get("capacity_basis"),
+                "baseline_daily_calls": baseline,
+                "series": [{"date": o.obs_date, "calls": o.vessel_calls} for o in series],
+                "latest_date": series[-1].obs_date if series else None,
+                "latest_calls": series[-1].vessel_calls if series else None,
+                "z_score": z, "drop_ratio": drop,
+            })
+        network_baseline = sum(float(p.metadata.get("baseline_daily_vessel_calls") or 0) for p in ports)
+        return {
+            "source": "IMF PortWatch daily port calls (AIS)",
+            "source_url": "https://portwatch.imf.org",
+            "fetched_at": port_activity_state["fetched_at"] or feed_status_cache.get("last_polled_at"),
+            "error": port_activity_state["error"],
+            "ports": rows,
+            "network_daily": [
+                {"date": d, "calls": round(v, 1), "baseline": round(network_baseline, 1)}
+                for d, v in sorted(by_date.items())
+            ],
+        }
+
+    _osrm_cache: dict[str, Any] = {}
+
+    def _osrm_direct_leg(a: str, b: str) -> dict[str, Any] | None:
+        if not _osrm_cache:
+            path = Path(__file__).resolve().parents[3] / "data" / "seeds" / "india_sources.json"
+            if resolved_scale != "v2_india" or not path.is_file():
+                _osrm_cache["order"] = []
+            else:
+                import json as _json
+
+                data = _json.loads(path.read_text(encoding="utf-8"))
+                _osrm_cache.update(order=data.get("osrm_node_order", []), dist=data.get("osrm_distance_km", []),
+                                   road_usd_km=data.get("derived_constants", {}).get("road_cost_usd_per_teu_km"),
+                                   road_cap=data.get("derived_constants", {}).get("road_capacity_teu_per_day_per_direction"))
+        order = _osrm_cache["order"]
+        if a not in order or b not in order or not _osrm_cache.get("road_usd_km"):
+            return None
+        d = _osrm_cache["dist"][order.index(a)][order.index(b)]
+        if not d:
+            return None
+        return {"mode": "ROAD", "distance_km": round(d, 1), "transit_time_hrs": round(d / 37.5, 2),
+                "base_cost_per_teu": round(d * _osrm_cache["road_usd_km"], 2), "direct_osrm": True}
+
+    def _resolve_place(raw: str):
+        raw = (raw or "").strip()
+        if registry.validate_id(raw):
+            return registry.get(raw)
+        return registry.resolve_name(raw)
+
+    def _port_anomalies() -> dict[str, float]:
+        """Latest PortWatch z-score per port (only ports with >= 4 measured days)."""
+        out: dict[str, float] = {}
+        for p in registry.get_by_type(EntityType.PORT):
+            series = timeseries_store.query_recent_series(p.id, window_days=30)
+            prior = [o.vessel_calls for o in series[:-1]]
+            if len(prior) < 3:
+                continue
+            mean_c = sum(prior) / len(prior)
+            std_c = max(0.35, (sum((c - mean_c) ** 2 for c in prior) / len(prior)) ** 0.5)
+            out[p.id] = round((series[-1].vessel_calls - mean_c) / std_c, 2)
+        return out
+
+    @api.get("/routes", tags=["Network"])
+    def find_routes(
+        source: Annotated[str, Query(min_length=1, description="Entity id or name, e.g. PORT_JNPA or 'Mundra'")],
+        destination: Annotated[str, Query(min_length=1)],
+        max_hops: Annotated[int, Query(ge=1, le=5)] = 3,
+        limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    ) -> dict[str, Any]:
+        """Every route between two network places, with the live disruptions on each.
+
+        Distances, transit times, costs and modes are the network's link attributes. Disruptions
+        are the active ingested events, non-green weather forecasts and PortWatch call drops at
+        nodes the route passes through. Nothing is estimated beyond the stored link data.
+        Road links are treated as usable in both directions; rail services only as published.
+        """
+        src = _resolve_place(source)
+        dst = _resolve_place(destination)
+        if src is None or dst is None:
+            raise HTTPException(status_code=404, detail=f"Unknown place: {source if src is None else destination}")
+        if src.id == dst.id:
+            raise HTTPException(status_code=400, detail="Source and destination are the same place.")
+
+        adjacency: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+        for u, v, attrs in graph_store.get_all_edges():
+            if not attrs.get("active", True):
+                continue
+            adjacency.setdefault(u, []).append((v, attrs))
+            if str(attrs.get("mode", "ROAD")).upper() == "ROAD":
+                adjacency.setdefault(v, []).append((u, attrs))
+
+        found: list[list[tuple[str, str, dict[str, Any]]]] = []
+
+        def walk(node: str, visited: set[str], legs: list[tuple[str, str, dict[str, Any]]]) -> None:
+            if len(found) >= 400:
+                return
+            if node == dst.id:
+                found.append(list(legs))
+                return
+            if len(legs) >= max_hops:
+                return
+            for nxt, attrs in adjacency.get(node, []):
+                if nxt in visited:
+                    continue
+                # Factories are endpoints, never transit stops.
+                if nxt != dst.id and registry.get(nxt).entity_type == EntityType.PLANT:
+                    continue
+                visited.add(nxt)
+                legs.append((node, nxt, attrs))
+                walk(nxt, visited, legs)
+                legs.pop()
+                visited.discard(nxt)
+
+        walk(src.id, {src.id}, [])
+
+        # Direct road option between any two places, from the OSRM road-distance matrix fetched at
+        # network build time, priced and timed with the same cited constants as the network links.
+        if not any(len(legs) == 1 and str(legs[0][2].get("mode")) == "ROAD" for legs in found):
+            direct = _osrm_direct_leg(src.id, dst.id)
+            if direct is not None:
+                found.append([(src.id, dst.id, direct)])
+
+        active_events = [e for e in event_store.list_events() if e.status in (EventStatus.NEW, EventStatus.UPDATED)]
+        weather_by_node = {
+            w["entity_id"]: w for w in feed_status_cache.get("weather_telemetry", [])
+            if w.get("alert_color") not in (None, "GREEN")
+        }
+        port_z = _port_anomalies()
+
+        routes: list[dict[str, Any]] = []
+        for legs in found:
+            nodes = [legs[0][0]] + [leg[1] for leg in legs]
+            disruptions: list[dict[str, Any]] = []
+            for ev in active_events:
+                hit = [n for n in nodes if n in ev.affected_entity_ids]
+                if hit:
+                    disruptions.append({
+                        "kind": "EVENT", "at": hit[0], "at_name": registry.get(hit[0]).name,
+                        "severity": ev.severity, "title": ev.raw_headline, "source": ev.source_feed,
+                        "url": (ev.source_urls or [None])[0], "event_id": ev.event_id,
+                        "event_type": ev.event_type.value, "duration_days": ev.estimated_duration_days,
+                    })
+            for n in nodes:
+                w = weather_by_node.get(n)
+                if w:
+                    disruptions.append({
+                        "kind": "WEATHER", "at": n, "at_name": registry.get(n).name,
+                        "severity": {"YELLOW": 0.38, "ORANGE": 0.62, "RED": 0.85}.get(w["alert_color"], 0.5),
+                        "title": f"{w['alert_color']} weather forecast: rain {w['rain_mm']} mm, wind {w['wind_kmh']} km/h ({w['obs_date']})",
+                        "source": "Open-Meteo", "url": None,
+                    })
+                z = port_z.get(n)
+                if z is not None and z <= -2.0:
+                    disruptions.append({
+                        "kind": "PORT_ACTIVITY", "at": n, "at_name": registry.get(n).name,
+                        "severity": min(0.9, round(abs(z) / 4, 2)),
+                        "title": f"PortWatch vessel calls well below recent days (z = {z})",
+                        "source": "IMF PortWatch", "url": "https://portwatch.imf.org",
+                    })
+            worst = max((d["severity"] for d in disruptions), default=0.0)
+            has_event = any(d["kind"] == "EVENT" for d in disruptions)
+            status_label = (
+                "SEVERE" if has_event and worst >= 0.8
+                else "DISRUPTED" if has_event
+                else "WATCH" if disruptions
+                else "CLEAR"
+            )
+            routes.append({
+                "nodes": [{"id": n, "name": registry.get(n).name, "type": registry.get(n).entity_type.value,
+                           "region": registry.get(n).region} for n in nodes],
+                "legs": [{"from": a, "to": b, "mode": at.get("mode", "ROAD"),
+                          "distance_km": at.get("distance_km"), "transit_time_hrs": at.get("transit_time_hrs"),
+                          "cost_usd_per_teu": at.get("base_cost_per_teu")} for a, b, at in legs],
+                "modes": sorted({str(at.get("mode", "ROAD")) for _, _, at in legs}),
+                "distance_km": round(sum(float(at.get("distance_km") or 0) for _, _, at in legs), 1),
+                "transit_time_hrs": round(sum(float(at.get("transit_time_hrs") or 0) for _, _, at in legs), 1),
+                "cost_usd_per_teu": round(sum(float(at.get("base_cost_per_teu") or 0) for _, _, at in legs), 2),
+                "status": status_label,
+                "worst_severity": worst,
+                "disruptions": disruptions,
+            })
+        # Drop detours: anything more than 1.6x the shortest route's distance is not a practical option.
+        if routes:
+            shortest = min(r["distance_km"] for r in routes)
+            routes = [r for r in routes if r["distance_km"] <= 1.6 * shortest + 50]
+        rank = {"CLEAR": 0, "WATCH": 1, "DISRUPTED": 2, "SEVERE": 3}
+        routes.sort(key=lambda r: (rank[r["status"]], r["transit_time_hrs"], r["cost_usd_per_teu"]))
+        return {
+            "source": {"id": src.id, "name": src.name, "region": src.region, "type": src.entity_type.value},
+            "destination": {"id": dst.id, "name": dst.name, "region": dst.region, "type": dst.entity_type.value},
+            "route_count": len(routes),
+            "routes": routes[:limit],
+            "feeds_last_polled_at": feed_status_cache.get("last_polled_at"),
+            "basis": "Link distances from OSRM, truck speed 37.5 km/h, rail 25-50 km/h, cited freight costs "
+                     "(see /sources). Disruptions: active events, Open-Meteo alerts, PortWatch drops.",
+        }
+
+    sources_path = Path(__file__).resolve().parents[3] / "data" / "seeds" / "india_sources.json"
+
+    @api.get("/sources", tags=["Network"])
+    def get_data_sources() -> dict[str, Any]:
+        """Citations, model parameters and build metadata behind the loaded network."""
+        if resolved_scale != "v2_india" or not sources_path.is_file():
+            return {"network_scale": resolved_scale, "citations": {}, "model_parameters": {},
+                    "note": "Benchmark topology: authored South India test graph, not built from public data."}
+        import json as _json
+
+        data = _json.loads(sources_path.read_text(encoding="utf-8"))
+        return {
+            "network_scale": resolved_scale,
+            "built_at": data.get("built_at"),
+            "citations": data.get("citations", {}),
+            "model_parameters": data.get("model_parameters", {}),
+            "derived_constants": data.get("derived_constants", {}),
+            "fx": data.get("fx"),
+        }
 
     @api.post("/ingest/replay", response_model=ReplayIngestResponse, tags=["Events"])
     def replay_ingestion_feeds(use_fallback: bool = True) -> ReplayIngestResponse:

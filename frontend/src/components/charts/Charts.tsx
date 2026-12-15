@@ -1,4 +1,19 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+
+/** Width of the element in CSS pixels, so SVG text renders at its stated size. */
+function useMeasuredWidth(fallback: number) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [width, setWidth] = useState(fallback);
+  useEffect(() => {
+    if (!el) return;
+    const update = () => setWidth(Math.max(320, Math.round(el.getBoundingClientRect().width)));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return [setEl, width] as const;
+}
 
 // ---------------------------------------------------------------------------
 // 1. Professional Business Intelligence Trend Chart (Demand vs Throughput)
@@ -25,6 +40,7 @@ export function TrendAreaChart({
   unit = "TEU",
 }: TrendAreaChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [surfaceRef, width] = useMeasuredWidth(640);
 
   if (!data || data.length === 0) {
     return (
@@ -39,7 +55,6 @@ export function TrendAreaChart({
   const maxVal = Math.max(...allValues) * 1.05;
   const valRange = maxVal - minVal || 1;
 
-  const width = 640;
   const paddingLeft = 55;
   const paddingRight = 20;
   const paddingTop = 20;
@@ -109,7 +124,7 @@ export function TrendAreaChart({
       </div>
 
       {/* SVG Responsive Surface */}
-      <div className="w-full overflow-hidden">
+      <div ref={surfaceRef} className="w-full overflow-hidden">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="w-full h-auto overflow-visible"
@@ -117,8 +132,8 @@ export function TrendAreaChart({
         >
           <defs>
             <linearGradient id="areaGradientBlue" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#4285F4" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#4285F4" stopOpacity="0.0" />
+              <stop offset="0%" stopColor="#56661A" stopOpacity="0.12" />
+              <stop offset="100%" stopColor="#56661A" stopOpacity="0.0" />
             </linearGradient>
           </defs>
 
@@ -155,7 +170,7 @@ export function TrendAreaChart({
           {/* Series B Line (Baseline) */}
           <polyline
             fill="none"
-            stroke="#94A3B8"
+            stroke="#A8A294"
             strokeWidth="1.8"
             strokeDasharray="4 3"
             strokeLinecap="round"
@@ -166,7 +181,7 @@ export function TrendAreaChart({
           {/* Series A Line (Google Blue) */}
           <polyline
             fill="none"
-            stroke="#4285F4"
+            stroke="#56661A"
             strokeWidth="2.2"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -193,7 +208,7 @@ export function TrendAreaChart({
                     y1={paddingTop}
                     x2={cx}
                     y2={paddingTop + graphHeight}
-                    stroke="#4285F4"
+                    stroke="#56661A"
                     strokeWidth="1"
                     strokeDasharray="3 3"
                     className="opacity-70"
@@ -205,13 +220,13 @@ export function TrendAreaChart({
                   cx={cx}
                   cy={cyB}
                   r={isHovered ? 4 : 2.5}
-                  fill="#94A3B8"
+                  fill="#A8A294"
                 />
                 <circle
                   cx={cx}
                   cy={cyA}
                   r={isHovered ? 5 : 3.5}
-                  fill="#4285F4"
+                  fill="#56661A"
                   stroke="#FFFFFF"
                   strokeWidth="1.5"
                 />
@@ -345,7 +360,10 @@ export function DonutChart({
 
         {/* Center Label */}
         <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span className="text-xl font-bold text-light-text-primary dark:text-dark-text-primary">
+          <span
+            className="max-w-[70%] text-center font-display leading-none text-ink-primary"
+            style={{ fontSize: Math.round(size * 0.15) }}
+          >
             {hoveredIdx !== null
               ? `${segments[hoveredIdx].value}%`
               : displayTitle}

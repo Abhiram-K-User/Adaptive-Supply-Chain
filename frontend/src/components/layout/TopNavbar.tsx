@@ -1,13 +1,5 @@
-import {
-  Bell,
-  Cpu,
-  FileText,
-  Play,
-  Radio,
-  RefreshCw,
-  Search,
-} from "lucide-react";
-import { ThemeToggle } from "../common/ThemeToggle";
+import { Bell, FileText, Play, RefreshCw, Search } from "lucide-react";
+import { BrandLogo } from "../common/BrandLogo";
 import type {
   ActiveWorkspaceTab,
   FeedsStatusResponse,
@@ -17,6 +9,7 @@ import type {
 
 interface TopNavbarProps {
   activeTab: ActiveWorkspaceTab;
+  onSelectTab: (tab: ActiveWorkspaceTab) => void;
   health?: HealthResponse | null;
   llmStatus: LLMStatusResponse | null;
   feedsStatus: FeedsStatusResponse | null;
@@ -26,208 +19,182 @@ interface TopNavbarProps {
   onOpenSearch: () => void;
   onOpenNotifications: () => void;
   onPollLive: () => void;
-  onRunMichaungDemo: () => void;
   onRunOptimization: () => void;
   autoPollEnabled: boolean;
   onToggleAutoPoll: () => void;
   busy: boolean;
-  collapsedSidebar?: boolean;
 }
 
-const PAGE_METADATA: Record<
-  string,
-  { title: string; category: string; description: string }
-> = {
-  overview: {
-    title: "Executive Operational Overview",
-    category: "Operations",
-    description: "Real-time corridor visibility, key performance metrics & multi-tier logistics movement",
-  },
-  network: {
-    title: "Supply Chain Network",
-    category: "Operations",
-    description: "Multimodal corridor topology, port-to-plant connections & active transit routes",
-  },
-  inventory: {
-    title: "Inventory Management",
-    category: "Operations",
-    description: "Warehouse stock levels, days-of-cover analysis & multi-commodity buffer health",
-  },
-  forecasting: {
-    title: "Demand Forecasting",
-    category: "Intelligence",
-    description: "Predictive plant demand, time-to-line-stop (TTLS) & confidence intervals",
-  },
-  suppliers: {
-    title: "Supplier & Port Intelligence",
-    category: "Intelligence",
-    description: "Maritime gateway ports, vendor reliability & PortWatch anomaly indexes",
-  },
-  risk: {
-    title: "Risk & Disruptions",
-    category: "Intelligence",
-    description: "Live weather radar, multi-feed corroboration & cascading corridor vulnerability",
-  },
-  optimization: {
-    title: "Optimization Engine",
-    category: "Decision Engine",
-    description: "Google OR-Tools & HiGHS dual-solver, CVaR risk hedging & route diversion",
-  },
-  analytics: {
-    title: "Analytics & Reports",
-    category: "Decision Engine",
-    description: "Decision audit traces, semantic SOP playbooks & exportable executive briefs",
-  },
-};
+const TABS: { id: ActiveWorkspaceTab; label: string }[] = [
+  { id: "routes", label: "Routes" },
+  { id: "overview", label: "Overview" },
+  { id: "network", label: "Network" },
+  { id: "inventory", label: "Inventory" },
+  { id: "forecasting", label: "Forecast" },
+  { id: "suppliers", label: "Suppliers" },
+  { id: "risk", label: "Risk" },
+  { id: "optimization", label: "Optimise" },
+  { id: "analytics", label: "Records" },
+];
 
 export function TopNavbar({
   activeTab,
+  onSelectTab,
+  health,
   llmStatus,
+  feedsStatus,
+  nodeCount = 0,
+  edgeCount = 0,
   alertCount,
   onOpenSearch,
   onOpenNotifications,
   onPollLive,
-  onRunMichaungDemo,
   onRunOptimization,
   autoPollEnabled,
   onToggleAutoPoll,
   busy,
 }: TopNavbarProps) {
-  const normTab =
-    activeTab === "command"
-      ? "overview"
-      : activeTab === "evidence" || activeTab === "trace"
-      ? "analytics"
-      : activeTab === "whatif"
-      ? "optimization"
-      : activeTab === "outcomes"
-      ? "forecasting"
-      : activeTab;
-
-  const meta = PAGE_METADATA[normTab] ?? PAGE_METADATA.overview;
-  const isLiveLlm = Boolean(llmStatus?.configured);
+  const provider = llmStatus?.configured ? llmStatus.active_provider : "deterministic";
+  const lastSync = feedsStatus?.last_polled_at
+    ? new Date(feedsStatus.last_polled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : null;
+  const online = health?.status ? health.status.toLowerCase() === "ok" || health.status.toLowerCase() === "healthy" : false;
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between border-b border-light-border bg-light-surface px-6 dark:border-dark-border dark:bg-dark-surface shadow-subtle select-none">
-      {/* 1. Contextual Title & Breadcrumbs */}
-      <div className="flex flex-col min-w-0 pr-4">
-        <div className="flex items-center gap-1.5 text-xs text-light-text-muted dark:text-dark-text-muted">
-          <span>{meta.category}</span>
-          <span className="opacity-40">/</span>
-          <span className="font-semibold text-light-text-primary dark:text-dark-text-primary truncate">
-            {meta.title}
-          </span>
-        </div>
-        <p className="hidden md:block truncate text-[11px] text-light-text-secondary dark:text-dark-text-secondary mt-0.5">
-          {meta.description}
-        </p>
-      </div>
-
-      {/* 2. Global Search Input Trigger */}
-      <div className="hidden lg:flex items-center px-2">
-        <button
-          type="button"
-          onClick={onOpenSearch}
-          className="flex h-9 w-64 items-center justify-between rounded-md border border-light-border bg-light-secondary px-3 text-xs text-light-text-muted hover:border-google-blue hover:text-light-text-primary dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text-muted dark:hover:border-google-blue transition"
-        >
-          <div className="flex items-center gap-2 truncate">
-            <Search className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Search corridor nodes, events...</span>
-          </div>
-          <kbd className="shrink-0 rounded border border-light-border bg-light-surface px-1.5 py-0.5 text-[10px] text-light-text-muted dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary">
-            Ctrl K
-          </kbd>
-        </button>
-      </div>
-
-      {/* 3. Controls & Action Cluster */}
-      <div className="flex items-center gap-2.5">
-        {/* Status Badges */}
-        <div className="hidden xl:flex items-center gap-2 text-xs">
-          {/* LLM Status Badge */}
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-light-border bg-light-secondary px-2.5 py-1 text-light-text-secondary dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text-secondary">
-            <Cpu className="h-3 w-3 text-google-blue" />
-            <span>
-              {isLiveLlm ? `${llmStatus?.active_provider}` : "Deterministic Solver"}
-            </span>
-          </span>
-
-          {/* Auto-Poll Toggle */}
-          <button
-            type="button"
-            onClick={onToggleAutoPoll}
-            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 transition ${
-              autoPollEnabled
-                ? "border-google-blue bg-blue-50 text-google-blue dark:border-google-blue dark:bg-blue-950/30"
-                : "border-light-border bg-light-secondary text-light-text-secondary dark:border-dark-border dark:bg-dark-elevated dark:text-dark-text-secondary"
-            }`}
-            title="Toggle Live Background Polling"
-          >
-            <Radio
-              className={`h-3 w-3 ${
-                autoPollEnabled ? "text-google-blue animate-pulse" : "text-slate-400"
-              }`}
-            />
-            <span>{autoPollEnabled ? "Live Polling" : "Sync: Manual"}</span>
+    <div className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
+      <div className="mx-auto max-w-[1480px]">
+        {/* Floating bar: brand, sections, primary actions */}
+        <nav className="flex items-center gap-3 rounded-2xl border border-paper-line bg-paper-card/90 px-3 py-2 shadow-card backdrop-blur-md">
+          <button type="button" onClick={() => onSelectTab("overview")} className="shrink-0 rounded-lg pr-2">
+            <BrandLogo />
           </button>
-        </div>
 
-        {/* Sync Feeds Action */}
-        <button
-          type="button"
-          onClick={onPollLive}
-          disabled={busy}
-          className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-light-border bg-light-surface px-3 py-1.5 text-xs font-semibold text-light-text-primary hover:bg-light-hover dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-elevated transition shadow-subtle disabled:opacity-50"
-          title="Poll GDACS, GDELT & Open-Meteo feeds"
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 text-google-blue ${busy ? "animate-spin" : ""}`}
-          />
-          <span className="hidden md:inline">Sync Feeds</span>
-        </button>
+          <div className="hidden min-w-0 flex-1 items-center gap-0.5 overflow-x-auto lg:flex">
+            {TABS.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => onSelectTab(tab.id)}
+                  className={`relative whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition ${
+                    active
+                      ? "bg-paper-sunk font-semibold text-ink-primary ring-1 ring-paper-line"
+                      : "text-ink-secondary hover:bg-paper-hover hover:text-ink-primary"
+                  }`}
+                >
+                  {tab.label}
+                  {tab.id === "risk" && alertCount > 0 && (
+                    <span className="ml-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brick px-1 font-mono text-[9.5px] font-semibold text-white">
+                      {alertCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
 
-        {/* Cyclone Michaung Preset (Functional FileText icon - NO Sparkles) */}
-        <button
-          type="button"
-          onClick={onRunMichaungDemo}
-          disabled={busy}
-          className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-light-border bg-light-surface px-3 py-1.5 text-xs font-semibold text-light-text-primary hover:border-google-yellow hover:bg-amber-50/20 dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:hover:border-google-yellow dark:hover:bg-dark-elevated transition shadow-subtle disabled:opacity-50"
-          title="Load and optimize Cyclone Michaung scenario"
-        >
-          <FileText className="h-3.5 w-3.5 text-amber-600 dark:text-google-yellow" />
-          <span>Cyclone Preset</span>
-        </button>
+          <select
+            value={activeTab}
+            onChange={(e) => onSelectTab(e.target.value as ActiveWorkspaceTab)}
+            className="min-w-0 flex-1 rounded-full border px-3 py-1.5 text-[13px] lg:hidden"
+            aria-label="Section"
+          >
+            {TABS.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.label}
+              </option>
+            ))}
+          </select>
 
-        {/* Primary Action Button: Solid Google Blue */}
-        <button
-          type="button"
-          onClick={onRunOptimization}
-          disabled={busy}
-          className="inline-flex items-center gap-2 rounded-md bg-google-blue px-4 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-[#3367D6] active:bg-[#2A56C6] transition disabled:opacity-50"
-        >
-          <Play className="h-3.5 w-3.5 fill-current" />
-          <span>Run Optimization</span>
-        </button>
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="hidden items-center gap-2 rounded-full border border-paper-line bg-paper-sunk px-3 py-1.5 text-[12.5px] text-ink-muted transition hover:text-ink-primary xl:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" />
+              Search
+              <span className="kbd">Ctrl K</span>
+            </button>
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-ink-secondary hover:bg-paper-hover xl:hidden"
+              title="Search (Ctrl K)"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              className="relative flex h-8 w-8 items-center justify-center rounded-full text-ink-secondary transition hover:bg-paper-hover hover:text-ink-primary"
+              title="Disruption alerts"
+            >
+              <Bell className="h-4 w-4" />
+              {alertCount > 0 && (
+                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brick ring-2 ring-paper-card" />
+              )}
+            </button>
+            <button type="button" onClick={onRunOptimization} disabled={busy} className="btn-lime">
+              <Play className="h-3.5 w-3.5 fill-current" />
+              <span className="hidden sm:inline">Run optimisation</span>
+              <span className="sm:hidden">Run</span>
+            </button>
+          </div>
+        </nav>
 
-        {/* Notifications Icon */}
-        <button
-          type="button"
-          onClick={onOpenNotifications}
-          className="relative flex h-8 w-8 items-center justify-center rounded-md border border-light-border bg-light-surface text-light-text-secondary hover:bg-light-hover hover:text-light-text-primary dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary dark:hover:bg-dark-elevated dark:hover:text-dark-text-primary transition shadow-subtle"
-          title="Telemetry and disruption alerts"
-        >
-          <Bell className="h-4 w-4" />
-          {alertCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-google-red text-[9px] font-bold text-white shadow-xs">
-              {alertCount > 9 ? "9+" : alertCount}
+        {/* Desk status: what the system is connected to right now */}
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px] text-ink-muted">
+            <span className="inline-flex items-center gap-1.5">
+              <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-moss" : "bg-ochre"}`} />
+              {online ? "backend online" : "backend not reached"}
             </span>
-          )}
-        </button>
+            <span>
+              {nodeCount > 0
+                ? `${nodeCount.toLocaleString()} nodes · ${edgeCount.toLocaleString()} links`
+                : "registry not loaded"}
+            </span>
+            {health?.network_scale && <span>{health.network_scale}</span>}
+            <span>llm: {provider}</span>
+            <span>{lastSync ? `last sync ${lastSync}` : "not synced yet"}</span>
+          </div>
 
-        {/* Theme Switcher Toggle */}
-        <ThemeToggle />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onToggleAutoPoll}
+              className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[12px] text-ink-secondary transition hover:bg-paper-hover"
+              title="Poll live feeds in the background"
+            >
+              <span
+                className={`relative inline-block h-4 w-7 rounded-full transition ${
+                  autoPollEnabled ? "bg-olive-600" : "bg-paper-line"
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-all ${
+                    autoPollEnabled ? "left-3.5" : "left-0.5"
+                  }`}
+                />
+              </span>
+              Auto-poll
+            </button>
+            <button
+              type="button"
+              onClick={onPollLive}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] text-ink-secondary transition hover:bg-paper-hover disabled:opacity-50"
+              title="Pull live GDACS alerts, Indian news, Open-Meteo weather and IMF PortWatch now"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+              Sync feeds
+            </button>
+          </div>
+        </div>
       </div>
-    </header>
+    </div>
   );
 }
 

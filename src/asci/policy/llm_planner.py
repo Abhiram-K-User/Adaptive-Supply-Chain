@@ -62,8 +62,10 @@ class LLMPlannerPolicy:
         if not record["completion"].get("used_live_llm"):
             raise ValueError("A deterministic fallback is not an LLM planner result")
         parsed = json.loads(record["completion"]["text"])
-        action = next((op for op in CONTROLLER_ACTIONS if op.value == parsed.get("action")), None)
+        # Small local models sometimes name the key "operator"; the value is still mask-checked below.
+        chosen = parsed.get("action", parsed.get("operator")) if isinstance(parsed, dict) else None
+        action = next((op for op in CONTROLLER_ACTIONS if op.value == chosen), None)
         probability = parsed.get("probability_deeper_needed")
         if action is None or not mask[ACTION_TO_IDX[action]] or isinstance(probability, bool) or not isinstance(probability, (int, float)) or not 0 <= probability <= 1:
-            raise ValueError("LLM planner returned an invalid action or probability")
+            raise ValueError(f"LLM planner returned an invalid action or probability: {record['completion'].get('text', '')[:300]!r}")
         return action, float(probability)

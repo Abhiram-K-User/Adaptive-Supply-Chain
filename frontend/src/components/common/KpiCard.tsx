@@ -17,6 +17,14 @@ export interface KpiCardProps {
   accent?: "cyan" | "purple" | "coral" | "amber";
 }
 
+const TONE: Record<KpiStatus, { dot: string; text: string; stroke: string }> = {
+  healthy: { dot: "bg-moss", text: "text-moss", stroke: "#2F7A4D" },
+  warning: { dot: "bg-ochre", text: "text-ochre", stroke: "#B7811A" },
+  critical: { dot: "bg-brick", text: "text-brick", stroke: "#B4432E" },
+  info: { dot: "bg-olive-600", text: "text-olive-700", stroke: "#56661A" },
+  neutral: { dot: "bg-ink-muted", text: "text-ink-secondary", stroke: "#8B877C" },
+};
+
 export function KpiCard({
   title,
   value,
@@ -26,10 +34,9 @@ export function KpiCard({
   status,
   trendTone,
   subtitle,
-  sparklineData = [35, 42, 38, 55, 48, 62, 58, 70],
+  sparklineData,
 }: KpiCardProps) {
-  // Resolve semantic status cleanly using Google Color System
-  const resolvedStatus: KpiStatus =
+  const resolved: KpiStatus =
     status ??
     (trendTone === "positive" || trendTone === "teal" || trendTone === "cyan"
       ? "healthy"
@@ -44,103 +51,47 @@ export function KpiCard({
       : trend === "down"
       ? "critical"
       : "neutral");
+  const tone = TONE[resolved];
 
-  // Semantic accent indicator and sparkline stroke
-  const indicatorColor = {
-    healthy: "bg-google-green",
-    warning: "bg-google-yellow",
-    critical: "bg-google-red",
-    info: "bg-google-blue",
-    neutral: "bg-slate-400 dark:bg-slate-500",
-  }[resolvedStatus];
+  const data = sparklineData && sparklineData.length > 1 ? sparklineData : null;
+  const width = 72;
+  const height = 24;
+  let points = "";
+  if (data) {
+    const min = Math.min(...data);
+    const range = Math.max(...data) - min || 1;
+    points = data
+      .map((v, i) => `${((i / (data.length - 1)) * width).toFixed(1)},${(height - ((v - min) / range) * (height - 4) - 2).toFixed(1)}`)
+      .join(" ");
+  }
 
-  const strokeColor = {
-    healthy: "#34A853",
-    warning: "#FBBC04",
-    critical: "#EA4335",
-    info: "#4285F4",
-    neutral: "#7C8997",
-  }[resolvedStatus];
-
-  const textColor = {
-    healthy: "text-google-green",
-    warning: "text-amber-600 dark:text-google-yellow",
-    critical: "text-google-red",
-    info: "text-google-blue",
-    neutral: "text-light-text-secondary dark:text-dark-text-secondary",
-  }[resolvedStatus];
-
-  // SVG Sparkline calculation
-  const min = Math.min(...sparklineData);
-  const max = Math.max(...sparklineData);
-  const range = max - min || 1;
-  const width = 64;
-  const height = 22;
-
-  const points = sparklineData
-    .map((val, idx) => {
-      const x = (idx / (sparklineData.length - 1)) * width;
-      const y = height - ((val - min) / range) * (height - 4) - 2;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
+  const TrendIcon = trend === "up" ? ArrowUpRight : trend === "down" ? ArrowDownRight : Minus;
 
   return (
-    <div className="relative flex flex-col justify-between h-[132px] rounded-md border border-light-border bg-light-surface p-3.5 shadow-card transition-colors hover:border-google-blue/40 dark:border-dark-border dark:bg-dark-surface dark:hover:border-google-blue/50">
-      {/* Top Accent Indicator Line (Restrained) */}
-      <div
-        className={`absolute top-0 left-0 right-0 h-[3px] rounded-t-md ${indicatorColor}`}
-      />
-
-      {/* Header: Title and Comparison Label */}
-      <div className="flex items-center justify-between gap-2 pt-0.5">
-        <span className="text-xs font-semibold uppercase tracking-wider text-light-text-secondary dark:text-dark-text-secondary truncate">
-          {title}
-        </span>
-        {comparison && (
-          <span className={`text-[11px] font-semibold ${textColor} whitespace-nowrap`}>
-            {comparison}
-          </span>
-        )}
+    <div className="card flex min-h-[136px] flex-col justify-between p-4">
+      <div className="flex items-start justify-between gap-2">
+        <span className="eyebrow truncate">{title}</span>
+        <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${tone.dot}`} title={resolved} />
       </div>
 
-      {/* Metric Value */}
-      <div className="flex items-baseline gap-1.5 my-1">
-        <span className="text-2xl font-bold tracking-tight text-light-text-primary dark:text-dark-text-primary">
-          {value}
-        </span>
-        {unit && (
-          <span className="text-xs font-normal text-light-text-muted dark:text-dark-text-muted">
-            {unit}
-          </span>
-        )}
+      <div className="my-2 flex items-baseline gap-1.5">
+        <span className="font-display text-[38px] leading-none text-ink-primary">{value}</span>
+        {unit && <span className="font-mono text-[11px] text-ink-muted">{unit}</span>}
       </div>
 
-      {/* Footer: Trend, Subtitle & Clean Sparkline */}
-      <div className="flex items-center justify-between border-t border-light-border/60 dark:border-dark-border/60 pt-2 mt-auto">
-        <div className="flex items-center gap-1.5 text-xs text-light-text-muted dark:text-dark-text-muted truncate min-w-0 pr-2">
-          {trend === "up" && (
-            <ArrowUpRight className="h-3.5 w-3.5 text-google-green shrink-0" />
-          )}
-          {trend === "down" && (
-            <ArrowDownRight className="h-3.5 w-3.5 text-google-red shrink-0" />
-          )}
-          {trend === "neutral" && (
-            <Minus className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-          )}
-          <span className="truncate">{subtitle || comparison || "Operational Baseline"}</span>
+      <div className="flex items-end justify-between gap-3 border-t border-paper-line pt-2">
+        <div className="min-w-0 text-[12px] leading-snug">
+          {comparison && <div className={`truncate font-medium ${tone.text}`}>{comparison}</div>}
+          <div className="flex items-center gap-1 truncate text-ink-muted">
+            <TrendIcon className="h-3 w-3 shrink-0" />
+            <span className="truncate">{subtitle ?? "baseline"}</span>
+          </div>
         </div>
-
-        {sparklineData && sparklineData.length > 1 && (
-          <svg
-            width={width}
-            height={height}
-            className="shrink-0 opacity-80"
-            aria-hidden="true"
-          >
+        {data && (
+          <svg width={width} height={height} className="shrink-0" aria-hidden="true">
             <polyline
               fill="none"
-              stroke={strokeColor}
+              stroke={tone.stroke}
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"

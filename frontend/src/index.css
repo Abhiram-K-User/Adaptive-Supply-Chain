@@ -4,130 +4,208 @@
 
 @layer base {
   :root {
-    --bg-main: #F4F6F8;
-    --sidebar-bg: #FFFFFF;
-    --surface-main: #FFFFFF;
-    --surface-secondary: #F8FAFB;
-    --border-color: #DFE5EB;
-    --text-primary: #1C2835;
-    --text-secondary: #536273;
-    --text-muted: #7D8A99;
-    --google-blue: #4285F4;
-    --google-red: #EA4335;
-    --google-yellow: #FBBC04;
-    --google-green: #34A853;
+    --paper: #f3f0e8;
+    --card: #fbfaf6;
+    --sunk: #f6f3ec;
+    --line: #e4dfd3;
+    --ink: #1b1b18;
+    --ink-2: #57544b;
+    --ink-3: #8b877c;
+    --olive: #56661a;
+    --lime: #d4ee5e;
+    color-scheme: light;
   }
 
-  .dark {
-    --bg-main: #101820;
-    --sidebar-bg: #111A24;
-    --surface-main: #18232E;
-    --surface-secondary: #202D39;
-    --border-color: #303E4B;
-    --text-primary: #F1F4F7;
-    --text-secondary: #A5B1BD;
-    --text-muted: #7C8997;
-    --google-blue: #4285F4;
-    --google-red: #EA4335;
-    --google-yellow: #FBBC04;
-    --google-green: #34A853;
-  }
-
-  html, body, #root, * {
-    font-family: "Times New Roman", Times, serif !important;
+  html {
+    background: var(--paper);
   }
 
   body {
-    background-color: var(--bg-main);
-    color: var(--text-primary);
+    margin: 0;
+    background-color: var(--paper);
+    /* A faint warm wash in the top corners, as on printed stock. No grid, no glow. */
+    background-image:
+      radial-gradient(60rem 28rem at 0% -10%, rgba(212, 238, 94, 0.16), transparent 60%),
+      radial-gradient(50rem 24rem at 100% -12%, rgba(215, 196, 160, 0.22), transparent 60%);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+    font-feature-settings: "ss01", "tnum";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    margin: 0;
-    padding: 0;
-    background-image: 
-      radial-gradient(circle at 50% 0%, rgba(66, 133, 244, 0.03) 0%, transparent 70%),
-      linear-gradient(to right, rgba(223, 229, 235, 0.5) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(223, 229, 235, 0.5) 1px, transparent 1px);
-    background-size: 100% 100%, 36px 36px, 36px 36px;
-    background-attachment: fixed;
   }
 
-  .dark body {
-    background-color: var(--bg-main);
-    background-image: 
-      radial-gradient(circle at 50% 0%, rgba(66, 133, 244, 0.06) 0%, transparent 70%),
-      linear-gradient(to right, rgba(48, 62, 75, 0.22) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(48, 62, 75, 0.22) 1px, transparent 1px);
-    background-size: 100% 100%, 36px 36px, 36px 36px;
-    background-attachment: fixed;
+  ::selection {
+    background: var(--lime);
+    color: var(--ink);
+  }
+
+  /* Section labels written as "uppercase tracking-wider" read as small monospace captions. */
+  .uppercase.tracking-wider,
+  .uppercase.tracking-wide,
+  .uppercase.tracking-widest {
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+    letter-spacing: 0.08em;
+    font-weight: 500;
+  }
+
+  h1, h2 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Card titles: serif, sentence-sized, like a document heading. */
+  h2.uppercase.tracking-wider,
+  h3.uppercase.tracking-wider,
+  h3.uppercase.tracking-wide {
+    font-family: "Instrument Serif", Georgia, serif;
+    text-transform: none;
+    font-size: 21px;
+    line-height: 1.15;
+    font-weight: 400;
+    letter-spacing: -0.005em;
+    color: var(--ink);
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="search"],
+  input:not([type]),
+  select,
+  textarea {
+    background-color: var(--card);
+    border-color: var(--line);
+    color: var(--ink);
+  }
+
+  input:focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: var(--olive) !important;
+    box-shadow: 0 0 0 3px rgba(212, 238, 94, 0.45);
+  }
+
+  input[type="range"],
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--olive);
+  }
+
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--olive);
+    outline-offset: 2px;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
   }
 }
 
-/* Restrained Enterprise Scrollbar */
+@layer utilities {
+  /* Pure white panels read colder than the paper cards around them. */
+  .bg-white {
+    background-color: var(--card);
+  }
+}
+
+@layer components {
+  .eyebrow {
+    @apply font-mono text-[10.5px] font-medium uppercase text-ink-muted;
+    letter-spacing: 0.1em;
+  }
+
+  .display {
+    @apply font-display font-normal text-ink-primary;
+    letter-spacing: -0.015em;
+    line-height: 1.02;
+  }
+
+  .card {
+    @apply rounded-xl border border-paper-line bg-paper-card shadow-card;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-medium uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .btn-lime {
+    @apply inline-flex items-center gap-2 rounded-full bg-lime px-4 py-2 text-[13px] font-semibold text-ink-primary transition;
+    box-shadow: inset 0 -1px 0 rgba(60, 70, 10, 0.18), 0 1px 2px rgba(60, 70, 10, 0.12);
+  }
+  .btn-lime:hover {
+    @apply bg-lime-strong;
+  }
+  .btn-lime:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center gap-2 rounded-full border border-paper-line bg-paper-card px-3.5 py-2 text-[13px] font-medium text-ink-primary transition;
+  }
+  .btn-ghost:hover {
+    @apply border-ink-muted/40 bg-paper-hover;
+  }
+  .btn-ghost:disabled {
+    @apply cursor-not-allowed opacity-50;
+  }
+
+  .kbd {
+    @apply rounded-md border border-paper-line bg-paper-sunk px-1.5 py-0.5 font-mono text-[10px] text-ink-secondary;
+  }
+}
+
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
-
-.dark ::-webkit-scrollbar-track {
-  background: #101820;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #303E4B;
-  border-radius: 4px;
-}
-
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #415263;
-}
-
 ::-webkit-scrollbar-track {
-  background: #F4F6F8;
+  background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #CBD5E1;
-  border-radius: 4px;
+  background: #d8d2c4;
+  border-radius: 8px;
+  border: 2px solid var(--paper);
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: #94A3B8;
+  background: #bfb8a8;
 }
 
-/* Leaflet maps styling in dark and light */
-.dark .leaflet-container {
-  background: #101820 !important;
-  font-family: "Times New Roman", Times, serif !important;
-}
-
+/* Leaflet */
 .leaflet-container {
-  background: #F4F6F8 !important;
-  font-family: "Times New Roman", Times, serif !important;
+  background: #efebe1 !important;
+  font-family: "DM Sans Variable", "DM Sans", system-ui, sans-serif !important;
 }
 
-.dark .asci-map-tooltip {
-  background: #18232E !important;
-  border: 1px solid #303E4B !important;
-  color: #F1F4F7 !important;
-  border-radius: 4px !important;
-  padding: 6px 10px !important;
-  font-size: 12px !important;
-  font-family: "Times New Roman", Times, serif !important;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4) !important;
+.leaflet-control-attribution {
+  background: rgba(251, 250, 246, 0.85) !important;
+  color: var(--ink-3) !important;
+  font-size: 10px !important;
 }
 
 .asci-map-tooltip {
-  background: #FFFFFF !important;
-  border: 1px solid #DFE5EB !important;
-  color: #1C2835 !important;
-  border-radius: 4px !important;
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  color: var(--ink) !important;
+  border-radius: 10px !important;
   padding: 6px 10px !important;
   font-size: 12px !important;
-  font-family: "Times New Roman", Times, serif !important;
-  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.08) !important;
+  font-family: "DM Sans Variable", "DM Sans", system-ui, sans-serif !important;
+  box-shadow: 0 8px 24px -12px rgba(60, 50, 20, 0.3) !important;
 }
 
 .asci-map-tooltip::before {
   display: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
