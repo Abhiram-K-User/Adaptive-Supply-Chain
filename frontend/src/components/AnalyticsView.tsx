@@ -1,12 +1,10 @@
 import { useState } from "react";
 import {
-  BarChart3,
   BookOpen,
   CheckCircle2,
   FileSpreadsheet,
   FileText,
   GitCommitHorizontal,
-  Printer,
   ShieldCheck,
 } from "lucide-react";
 import { EvidenceView } from "./EvidenceView";
@@ -53,52 +51,10 @@ export function AnalyticsView({
     URL.revokeObjectURL(url);
   };
 
-  const handlePrintReport = () => {
-    window.print();
-  };
-
   return (
     <div className="space-y-4">
-      {/* 1. Top Controls & Export Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700 border border-teal-200 dark:bg-teal-950/60 dark:text-accent-cyan dark:border-teal-900/50">
-            <BarChart3 className="h-5 w-5" />
-          </div>
-          <div>
-            <h2 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
-              Supply Chain Intelligence Analytics &amp; Audit
-            </h2>
-            <p className="text-[11px] text-light-text-secondary dark:text-dark-text-secondary">
-              Evidence citations, operator execution traces &amp; reproducible benchmarks
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            disabled={!plan}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-light-border bg-white px-3 py-1.5 text-xs font-semibold text-light-text-primary hover:bg-light-surface-subtle disabled:opacity-50 transition shadow-xs dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-hover"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-            <span>Export CSV</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePrintReport}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-light-border bg-white px-3 py-1.5 text-xs font-semibold text-light-text-primary hover:bg-light-surface-subtle transition shadow-xs dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:hover:bg-dark-hover"
-          >
-            <Printer className="h-3.5 w-3.5 text-light-text-muted dark:text-dark-text-muted" />
-            <span>Print Executive Brief</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. Navigation Sub-Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-light-border dark:border-dark-border pb-1">
+      {/* Navigation Sub-Tabs & CSV Export */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-2">
         <button
           type="button"
           onClick={() => setSubTab("summary")}
@@ -143,12 +99,22 @@ export function AnalyticsView({
           onClick={() => setSubTab("benchmarks")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "benchmarks"
-              ? "bg-blue-600 text-white shadow-xs dark:bg-blue-600 dark:text-white"
-              : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
+              ? "bg-olive-600 text-paper-card shadow-xs"
+              : "text-ink-muted hover:text-ink-primary hover:bg-paper-card"
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
           <span>Phase 8 Benchmark Results</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={!plan}
+          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-paper-line bg-paper-card px-3 py-1.5 text-xs font-semibold text-ink-primary hover:bg-paper-hover disabled:opacity-50 transition"
+        >
+          <FileSpreadsheet className="h-3.5 w-3.5 text-moss" />
+          <span>Export Plan CSV</span>
         </button>
       </div>
 
@@ -195,8 +161,8 @@ export function AnalyticsView({
 
           {/* Data provenance: every published figure and every model parameter behind the network */}
           {dataSources && Object.keys(dataSources.citations).length > 0 && (
-            <div className="rounded-md border border-light-border bg-white p-5 shadow-sm dark:border-dark-border dark:bg-dark-card space-y-3">
-              <div className="border-b border-light-border pb-2.5 dark:border-dark-border">
+            <div className="card p-5 space-y-3">
+              <div className="border-b border-paper-line pb-2.5">
                 <h3 className="text-sm font-bold">Data sources</h3>
                 <p className="text-xs text-ink-muted">
                   Network facts come from these sources. Model parameters are explicit assumptions where no
@@ -233,52 +199,73 @@ export function AnalyticsView({
           )}
 
           {/* Executive Briefing Card */}
-          <div className="rounded-md border border-light-border bg-white p-5 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card space-y-4">
-            <div className="flex items-center justify-between border-b border-light-border dark:border-dark-border pb-3">
+          <div className="card p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-3">
               <div>
-                <h3 className="text-sm font-bold text-light-text-primary dark:text-dark-text-primary">
+                <h3 className="text-sm font-semibold text-ink-primary">
                   Executive Operational Briefing
                 </h3>
-                <p className="text-xs text-light-text-secondary dark:text-dark-text-secondary">
+                <p className="text-xs text-ink-secondary">
                   Synthesized intelligence from Stage E multi-agent RAG reasoning
                 </p>
               </div>
 
               {briefing && (
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                    briefing.mode === "live_llm"
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
-                      : "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300"
-                  }`}
-                >
-                  {briefing.mode === "live_llm"
-                    ? `Live LLM (${briefing.provider})`
-                    : "Deterministic Grounded"}
-                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                      briefing.mode === "live_llm"
+                        ? "bg-moss-soft text-moss"
+                        : "bg-paper-elevated text-ink-secondary"
+                    }`}
+                  >
+                    {briefing.mode === "live_llm"
+                      ? `Live LLM (${briefing.provider})`
+                      : "Deterministic Grounded"}
+                  </span>
+                  {briefing.entailment_backend && (
+                    <span className="rounded-full border border-moss/30 bg-moss-soft px-2.5 py-0.5 font-mono text-[10px] font-medium text-moss">
+                      NLI: {briefing.entailment_backend}
+                    </span>
+                  )}
+                  {briefing.claim_support_rate !== undefined && (
+                    <span
+                      className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+                        briefing.claim_support_rate >= 0.7
+                          ? "border-moss/30 bg-moss-soft text-moss"
+                          : "border-ochre/30 bg-ochre-soft text-ochre"
+                      }`}
+                    >
+                      {Math.round(briefing.claim_support_rate * 100)}% grounded
+                      {briefing.rejected_claims?.length
+                        ? ` · ${briefing.rejected_claims.length} flagged`
+                        : ""}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
 
             {briefing ? (
               <div className="space-y-3.5">
-                <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 dark:border-teal-900/60 dark:bg-teal-950/40">
-                  <div className="text-xs font-bold text-teal-900 dark:text-accent-cyan">
+                <div className="rounded-xl border border-olive-600/25 bg-lime-soft/50 p-3.5">
+                  <div className="text-xs font-semibold text-olive-600">
                     {briefing.headline}
                   </div>
-                  <p className="mt-1 text-xs text-light-text-secondary dark:text-dark-text-secondary leading-relaxed">
+                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
                     {briefing.executive_summary}
                   </p>
                 </div>
 
                 {briefing.key_actions.length > 0 && (
                   <div>
-                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted mb-2">
+                    <h4 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                       Recommended Immediate Operational Actions
                     </h4>
-                    <ul className="space-y-2 text-xs text-light-text-primary dark:text-dark-text-primary">
+                    <ul className="space-y-2 text-xs text-ink-primary">
                       {briefing.key_actions.map((act, i) => (
                         <li key={i} className="flex items-start gap-2">
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-teal-600 dark:text-accent-cyan mt-0.5" />
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-moss" />
                           <span>{act}</span>
                         </li>
                       ))}
@@ -287,7 +274,7 @@ export function AnalyticsView({
                 )}
               </div>
             ) : (
-              <div className="py-6 text-center text-xs text-light-text-muted dark:text-dark-text-muted">
+              <div className="py-6 text-center text-xs text-ink-muted">
                 Run a scenario optimization to generate a complete executive briefing.
               </div>
             )}
@@ -297,14 +284,14 @@ export function AnalyticsView({
 
       {/* 4. Sub-tab 2: Evidence Search */}
       {subTab === "evidence" && (
-        <div className="rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
+        <div className="card p-4">
           <EvidenceView sessionEvidence={evidence} />
         </div>
       )}
 
       {/* 5. Sub-tab 3: Execution Trace */}
       {subTab === "traces" && (
-        <div className="rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
+        <div className="card p-4">
           <TraceView planResponse={planResponse} />
         </div>
       )}

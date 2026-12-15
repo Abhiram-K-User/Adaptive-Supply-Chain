@@ -60,9 +60,19 @@ class PipelineConfig(BaseModel):
         default=None,
         description="Optional runtime LLM provider override",
     )
-    propagation_tier: Literal[1, 2] = Field(
+    propagation_tier: Literal[1, 2, 3] = Field(
         default=2,
-        description="Propagation model tier: 1=BFS hop-decay, 2=dynamic BPR load redistribution",
+        description="Propagation model tier: 1=BFS hop-decay, 2=dynamic BPR load redistribution, 3=PyTorch GNN cascade",
+    )
+    scenario_sampling_mode: Literal["discrete_3", "monte_carlo"] = Field(
+        default="discrete_3",
+        description="Scenario generation strategy: discrete_3 (classic) or monte_carlo (empirical bootstrap CVaR)",
+    )
+    scenario_count: int = Field(
+        default=15,
+        ge=3,
+        le=50,
+        description="Number of scenarios sampled when scenario_sampling_mode='monte_carlo'",
     )
     network_scale: Literal["v0_core", "v1_corridor", "v2_india"] = Field(
         default="v0_core",

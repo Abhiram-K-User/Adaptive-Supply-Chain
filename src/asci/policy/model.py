@@ -211,6 +211,7 @@ class MaskedMLPPolicy(nn.Module):
         self.hidden_dim_1 = hidden_dim_1
         self.hidden_dim_2 = hidden_dim_2
         self.num_actions = num_actions
+        self.register_buffer("temperature", torch.tensor(1.0, dtype=torch.float32))
         self.net = nn.Sequential(
             nn.Linear(input_dim, hidden_dim_1),
             nn.ReLU(),
@@ -230,8 +231,10 @@ class MaskedMLPPolicy(nn.Module):
         Returns `(masked_logits, probs)`.
         """
         raw_logits = self.net(features)
+        temp = self.temperature.clamp(min=0.05, max=20.0)
+        scaled_logits = raw_logits / temp
         bool_mask = action_mask.bool()
-        masked_logits = raw_logits.masked_fill(~bool_mask, -1e9)
+        masked_logits = scaled_logits.masked_fill(~bool_mask, -1e9)
         probs = torch.softmax(masked_logits, dim=-1)
         probs = probs * bool_mask.to(probs.dtype)
         denom = probs.sum(dim=-1, keepdim=True).clamp(min=1e-12)
@@ -278,6 +281,7 @@ class MaskedMLPPolicy(nn.Module):
             "hidden_dim_1": self.hidden_dim_1,
             "hidden_dim_2": self.hidden_dim_2,
             "num_actions": self.num_actions,
+            "temperature": float(self.temperature.item()),
             "state_dict": self.state_dict(),
             "metadata": metadata or {},
         }
@@ -298,7 +302,9 @@ class MaskedMLPPolicy(nn.Module):
             hidden_dim_2=int(payload["hidden_dim_2"]),
             num_actions=int(payload["num_actions"]),
         )
-        policy.load_state_dict(payload["state_dict"])
+        policy.load_state_dict(payload["state_dict"], strict=False)
+        if "temperature" in payload:
+            policy.temperature.fill_(float(payload["temperature"]))
         policy.eval()
         metadata = dict(payload.get("metadata") or {})
         return policy, metadata

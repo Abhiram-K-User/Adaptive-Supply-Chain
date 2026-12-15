@@ -25,7 +25,7 @@ import httpx
 from playwright.sync_api import Page, expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
-TABS = ["Routes", "Overview", "Network", "Inventory", "Forecast", "Suppliers", "Risk", "Optimise", "Records"]
+TABS = ["Routes", "Overview", "Network", "Forecast", "Risk", "Optimise", "Records"]
 PLAN_TIMEOUT_MS = 240_000
 PASTED = ("Truckers' strike halts container movement at Mundra port",
           "Transporters stopped trailer movement at Mundra for two days, stranding import boxes.")

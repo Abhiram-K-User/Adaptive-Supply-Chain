@@ -1,20 +1,11 @@
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowRight,
-  Boxes,
-  Building2,
   CheckCircle2,
-  Clock,
-  Cpu,
   Layers,
   Loader2,
-  MapPin,
-  Play,
   Radio,
-  RefreshCw,
   ShieldCheck,
-  TrendingUp,
   XCircle,
 } from "lucide-react";
 import { CorridorMap } from "../components/CorridorMap";
@@ -24,12 +15,7 @@ import { PipelineStepper } from "../components/common/PipelineStepper";
 import type {
   ActiveWorkspaceTab,
   CanonicalEntity,
-  ControllerMode,
-  DataSourcesResponse,
   DisruptionEvent,
-  FeedsStatusResponse,
-  HealthResponse,
-  LLMStatusResponse,
   NetworkEdgeSummary,
   PlanResponse,
   PortActivityResponse,
@@ -40,15 +26,9 @@ interface OverviewPageProps {
   baseEdges: NetworkEdgeSummary[];
   events?: DisruptionEvent[];
   planResponse: PlanResponse | null;
-  feedsStatus: FeedsStatusResponse | null;
   portActivity?: PortActivityResponse | null;
-  health?: HealthResponse | null;
-  llmStatus?: LLMStatusResponse | null;
-  dataSources?: DataSourcesResponse | null;
-  controllerMode?: ControllerMode;
   statusBanner: { message: string; kind: "info" | "ok" | "err" };
   onOpenTab: (tab: ActiveWorkspaceTab) => void;
-  onRunOptimization?: () => void;
   onMitigateEvent?: (
     eventId: string,
     planId?: string | null,
@@ -64,15 +44,9 @@ export function OverviewPage({
   baseEdges,
   events = [],
   planResponse,
-  feedsStatus,
   portActivity = null,
-  health = null,
-  llmStatus = null,
-  dataSources = null,
-  controllerMode = "learned_mlp",
   statusBanner,
   onOpenTab,
-  onRunOptimization,
   onMitigateEvent,
   onSelectNode,
   busy,
@@ -195,7 +169,7 @@ export function OverviewPage({
 
   return (
     <div className="space-y-4">
-      {/* Toolbar: reporting window and last sync */}
+      {/* Toolbar: reporting window */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-full border border-paper-line bg-paper-card p-1 text-[12.5px] shadow-xs">
           {(["today", "7d", "30d"] as const).map((range) => (
@@ -213,120 +187,57 @@ export function OverviewPage({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-2 font-mono text-[11px] text-ink-muted">
-          <Clock className="h-3.5 w-3.5" />
-          {feedsStatus?.last_polled_at
-            ? `feeds synced ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
-            : "feeds not synced in this session"}
-        </div>
-      </div>
-
-      {/* Data Provenance & Live Engine Strip */}
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            <Layers className="h-3.5 w-3.5 text-olive-600" />
-            Network &amp; Citations
-          </div>
-          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
-            {health?.network_scale ?? "v2_india"} · {entities.length} nodes / {baseEdges.length} links
-          </div>
-          <div className="text-[11px] text-ink-muted">
-            {dataSources?.citations ? Object.keys(dataSources.citations).length : 21} cited public sources
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            <Radio className="h-3.5 w-3.5 text-moss" />
-            Live Feeds (Zero Fallback)
-          </div>
-          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
-            PortWatch · GDACS · Open-Meteo · RSS
-          </div>
-          <div className="text-[11px] text-ink-muted">
-            {feedsStatus?.last_polled_at
-              ? `Synced ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
-              : "Click Sync feeds to poll live APIs"}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            <Cpu className="h-3.5 w-3.5 text-olive-600" />
-            Agentic RAG &amp; LLM
-          </div>
-          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
-            {llmStatus?.configured
-              ? `${llmStatus.active_provider.toUpperCase()} (${llmStatus.model})`
-              : "deterministic-offline"}
-          </div>
-          <div className="text-[11px] text-ink-muted">
-            Controller: {controllerMode}
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-            <ShieldCheck className="h-3.5 w-3.5 text-moss" />
-            Optimizer &amp; Gate
-          </div>
-          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
-            OR-Tools GLOP + SciPy HiGHS
-          </div>
-          <div className="text-[11px] text-ink-muted">
-            Dual-solver parity + L1–L3 citation gate
-          </div>
-        </div>
       </div>
 
       <PipelineStepper planResponse={planResponse} busy={busy} />
 
-      {/* Status line */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[13px] ${
-          statusBanner.kind === "ok"
-            ? "border-moss/30 bg-moss-soft text-ink-primary"
-            : statusBanner.kind === "err"
-            ? "border-brick/30 bg-brick-soft text-ink-primary"
-            : "border-paper-line bg-paper-card text-ink-primary"
-        }`}
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          {statusBanner.kind === "ok" && <CheckCircle2 className="h-4 w-4 shrink-0 text-moss" />}
-          {statusBanner.kind === "err" && <XCircle className="h-4 w-4 shrink-0 text-brick" />}
-          {statusBanner.kind === "info" &&
-            (busy ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-olive-600" />
-            ) : (
-              <Radio className="h-4 w-4 shrink-0 text-ink-muted" />
-            ))}
-          <span className="truncate">{statusBanner.message}</span>
-        </div>
+      {/* Status line — shown only for active alerts, errors, in-flight work, or actionable plans */}
+      {(statusBanner.kind !== "info" || busy || canApplyPlanned) && (
+        <div
+          className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-[13px] ${
+            statusBanner.kind === "ok"
+              ? "border-moss/30 bg-moss-soft text-ink-primary"
+              : statusBanner.kind === "err"
+              ? "border-brick/30 bg-brick-soft text-ink-primary"
+              : "border-paper-line bg-paper-card text-ink-primary"
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            {statusBanner.kind === "ok" && <CheckCircle2 className="h-4 w-4 shrink-0 text-moss" />}
+            {statusBanner.kind === "err" && <XCircle className="h-4 w-4 shrink-0 text-brick" />}
+            {statusBanner.kind === "info" &&
+              (busy ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-olive-600" />
+              ) : (
+                <Radio className="h-4 w-4 shrink-0 text-ink-muted" />
+              ))}
+            <span className="truncate">{statusBanner.message}</span>
+          </div>
 
-        {canApplyPlanned && onMitigateEvent && plannedEvent && plan && (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              onMitigateEvent(plannedEvent.event_id, plan.plan_id, planResponse?.session_id ?? null)
-            }
-            className="btn-lime shrink-0 !py-1.5 text-[12.5px]"
-          >
-            {mitigatingEventId === plannedEvent.event_id ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Recalculating routes…
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Apply plan to {plannedEvent.primary_entity_id}
-              </>
-            )}
-          </button>
-        )}
-      </div>
+          {canApplyPlanned && onMitigateEvent && plannedEvent && plan && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                onMitigateEvent(plannedEvent.event_id, plan.plan_id, planResponse?.session_id ?? null)
+              }
+              className="btn-lime shrink-0 !py-1.5 text-[12.5px]"
+            >
+              {mitigatingEventId === plannedEvent.event_id ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Recalculating routes…
+                </>
+              ) : (
+                <>
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Apply plan to {plannedEvent.primary_entity_id}
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 2. Structured Neutral KPI Cards */}
       <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
@@ -382,17 +293,17 @@ export function OverviewPage({
       {/* 3. Main Operational Layout (Map & Analytics Grid) */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Left 2 Cols: Multimodal Flow Map */}
-        <div className="lg:col-span-2 overflow-hidden rounded-md border border-light-border bg-light-surface shadow-sm dark:border-dark-border dark:bg-dark-surface dark:shadow-dark-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-border px-4 py-3 bg-light-elevated dark:border-dark-border dark:bg-dark-surface">
+        <div className="card lg:col-span-2 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-line bg-paper-elevated px-4 py-3">
             <div className="flex items-center gap-2">
-              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-google-blue/10 text-google-blue dark:bg-google-blue/20 dark:text-google-blue">
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-lime-soft text-olive-600">
                 <Layers className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">
                   Live Multimodal Corridor Flow Map
                 </h3>
-                <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted">
+                <p className="text-[11px] text-ink-muted">
                   Interactive Cytoscape topology &amp; Leaflet GIS spatial routes
                 </p>
               </div>
@@ -401,13 +312,13 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => onOpenTab("network")}
-              className="text-xs font-semibold text-google-blue hover:underline transition"
+              className="text-xs font-semibold text-olive-600 hover:underline transition"
             >
               Network Explorer &rarr;
             </button>
           </div>
 
-          <div className="p-3 bg-light-bg/50 dark:bg-dark-bg/60">
+          <div className="p-3">
             <CorridorMap
               entities={entities}
               baseEdges={baseEdges}
@@ -420,13 +331,13 @@ export function OverviewPage({
         </div>
 
         {/* Right Col: Segmented Mode Split Donut & Port Watch */}
-        <div className="relative overflow-hidden rounded-md border border-light-border bg-light-surface p-4 shadow-sm dark:border-dark-border dark:bg-dark-surface dark:shadow-dark-card flex flex-col justify-between">
+        <div className="card relative overflow-hidden p-4 flex flex-col justify-between">
           <div>
-            <div className="border-b border-light-border pb-2.5 dark:border-dark-border">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
+            <div className="border-b border-paper-line pb-2.5">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">
                 Multi-Commodity Mode Split
               </h3>
-              <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted">
+              <p className="text-[11px] text-ink-muted">
                 Diverted freight volume distribution
               </p>
             </div>
@@ -441,10 +352,10 @@ export function OverviewPage({
             </div>
           </div>
 
-          <div className="mt-4 rounded border border-google-blue/30 bg-google-blue/5 p-3 text-xs text-light-text-primary dark:border-google-blue/40 dark:bg-google-blue/10 dark:text-dark-text-primary">
+          <div className="mt-4 rounded-xl border border-olive-600/25 bg-lime-soft/50 p-3 text-xs text-ink-primary">
             {plan ? (
               <>
-                <span className="font-bold text-google-blue">Current plan: </span>
+                <span className="font-semibold text-olive-600">Current plan: </span>
                 {railPct}% of planned TEU ({plannedRailTeu.toLocaleString()} TEU/d) moves port-to-ICD by rail;
                 the rest goes by road.
               </>
@@ -456,13 +367,13 @@ export function OverviewPage({
       </div>
 
       {/* 4. Dual Curve Glowing Trend Chart */}
-      <div className="rounded-md border border-light-border bg-light-surface p-4 shadow-sm dark:border-dark-border dark:bg-dark-surface dark:shadow-dark-card">
-        <div className="flex items-center justify-between border-b border-light-border pb-3 dark:border-dark-border">
+      <div className="card p-4">
+        <div className="flex items-center justify-between border-b border-paper-line pb-3">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">
               Daily port calls across the network ({dateRange === "30d" ? "last 30 days" : "last 7 days"})
             </h3>
-            <p className="text-[11px] text-light-text-muted dark:text-dark-text-muted">
+            <p className="text-[11px] text-ink-muted">
               Measured AIS vessel calls (IMF PortWatch) at all network ports against their 90-day mean.
               PortWatch publishes with a few days&apos; lag.
             </p>
@@ -470,7 +381,7 @@ export function OverviewPage({
           <button
             type="button"
             onClick={() => onOpenTab("forecasting")}
-            className="text-xs font-semibold text-google-blue hover:underline"
+            className="text-xs font-semibold text-olive-600 hover:underline"
           >
             Predictive Forecasts &rarr;
           </button>
@@ -496,16 +407,16 @@ export function OverviewPage({
       </div>
 
       {/* 5. Deep Tabs: Diversion Allocations, Plant Risk, AI Briefing, Math Verifier */}
-      <div className="overflow-hidden rounded-md border border-light-border bg-light-surface shadow-sm dark:border-dark-border dark:bg-dark-surface dark:shadow-dark-card">
-        <div className="flex flex-wrap items-center justify-between border-b border-light-border px-4 py-2.5 bg-light-elevated dark:border-dark-border dark:bg-dark-surface">
-          <div className="flex gap-2">
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between border-b border-paper-line bg-paper-elevated px-4 py-2.5">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveBottomTab("diversions")}
-              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 activeBottomTab === "diversions"
-                  ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-elevated dark:text-dark-text-primary dark:border-dark-border"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
+                  ? "bg-paper-card text-ink-primary shadow-xs border border-paper-line"
+                  : "text-ink-muted hover:text-ink-primary"
               }`}
             >
               Commodity Diversions ({allocations.length})
@@ -513,10 +424,10 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => setActiveBottomTab("plants")}
-              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 activeBottomTab === "plants"
-                  ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-elevated dark:text-dark-text-primary dark:border-dark-border"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
+                  ? "bg-paper-card text-ink-primary shadow-xs border border-paper-line"
+                  : "text-ink-muted hover:text-ink-primary"
               }`}
             >
               Plant Line-Stop Risk ({dash?.line_stop_forecast?.length ?? 0})
@@ -524,10 +435,10 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => setActiveBottomTab("briefing")}
-              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 activeBottomTab === "briefing"
-                  ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-elevated dark:text-dark-text-primary dark:border-dark-border"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
+                  ? "bg-paper-card text-ink-primary shadow-xs border border-paper-line"
+                  : "text-ink-muted hover:text-ink-primary"
               }`}
             >
               RAG Operational Briefing
@@ -535,10 +446,10 @@ export function OverviewPage({
             <button
               type="button"
               onClick={() => setActiveBottomTab("verifier")}
-              className={`rounded px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 activeBottomTab === "verifier"
-                  ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-elevated dark:text-dark-text-primary dark:border-dark-border"
-                  : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
+                  ? "bg-paper-card text-ink-primary shadow-xs border border-paper-line"
+                  : "text-ink-muted hover:text-ink-primary"
               }`}
             >
               L1–L3 Math Checks ({allChecks.length})
@@ -546,7 +457,7 @@ export function OverviewPage({
           </div>
 
           {plan && (
-            <span className="font-mono text-[10px] text-light-text-muted dark:text-dark-text-muted">
+            <span className="font-mono text-[10px] text-ink-muted">
               Plan ID: {plan.plan_id}
             </span>
           )}
@@ -556,8 +467,8 @@ export function OverviewPage({
           {activeBottomTab === "diversions" && (
             <div className="space-y-3">
               {plan?.summary && (
-                <div className="rounded border border-google-blue/30 bg-google-blue/5 p-3 text-xs text-light-text-primary dark:border-google-blue/40 dark:bg-google-blue/10 dark:text-dark-text-primary">
-                  <span className="font-bold text-google-blue">Solver Summary: </span>
+                <div className="rounded-xl border border-olive-600/25 bg-lime-soft/50 p-3 text-xs text-ink-primary">
+                  <span className="font-semibold text-olive-600">Solver Summary: </span>
                   {plan.summary}
                 </div>
               )}
@@ -692,27 +603,50 @@ export function OverviewPage({
             <div>
               {briefing ? (
                 <div className="space-y-3">
-                  <div className="rounded-md border border-google-blue/30 bg-google-blue/5 p-3.5 dark:border-google-blue/40 dark:bg-google-blue/10">
-                    <h4 className="text-xs font-bold text-google-blue dark:text-google-blue">
-                      {briefing.headline}
-                    </h4>
-                    <p className="mt-1 text-xs text-light-text-secondary dark:text-dark-text-secondary leading-relaxed">
+                  <div className="rounded-xl border border-olive-600/25 bg-lime-soft/50 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h4 className="text-[13px] font-semibold text-olive-600">
+                        {briefing.headline}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {briefing.entailment_backend && (
+                          <span className="rounded-full border border-moss/30 bg-moss-soft px-2.5 py-0.5 font-mono text-[10px] font-medium text-moss">
+                            NLI: {briefing.entailment_backend}
+                          </span>
+                        )}
+                        {briefing.claim_support_rate !== undefined && (
+                          <span
+                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+                              briefing.claim_support_rate >= 0.7
+                                ? "border-moss/30 bg-moss-soft text-moss"
+                                : "border-ochre/30 bg-ochre-soft text-ochre"
+                            }`}
+                          >
+                            {Math.round(briefing.claim_support_rate * 100)}% grounded
+                            {briefing.rejected_claims?.length
+                              ? ` · ${briefing.rejected_claims.length} flagged`
+                              : ""}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-secondary">
                       {briefing.executive_summary}
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-1 gap-3 text-[12.5px] sm:grid-cols-2">
                     <div>
-                      <h5 className="font-bold text-light-text-primary dark:text-dark-text-primary mb-1">
+                      <h5 className="mb-1.5 font-semibold text-ink-primary">
                         Key Mitigating Actions
                       </h5>
-                      <ul className="space-y-1">
+                      <ul className="space-y-1.5">
                         {briefing.key_actions.map((act, i) => (
                           <li
                             key={i}
-                            className="flex items-start gap-1.5 text-light-text-secondary dark:text-dark-text-secondary"
+                            className="flex items-start gap-1.5 text-ink-secondary"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5 text-google-green mt-0.5 shrink-0" />
+                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-moss" />
                             <span>{act}</span>
                           </li>
                         ))}
@@ -720,16 +654,16 @@ export function OverviewPage({
                     </div>
 
                     <div>
-                      <h5 className="font-bold text-light-text-primary dark:text-dark-text-primary mb-1">
+                      <h5 className="mb-1.5 font-semibold text-ink-primary">
                         Line-Stop Watchouts
                       </h5>
-                      <ul className="space-y-1">
+                      <ul className="space-y-1.5">
                         {briefing.line_stop_watchouts.map((wo, i) => (
                           <li
                             key={i}
-                            className="flex items-start gap-1.5 text-rose-800 dark:text-rose-300"
+                            className="flex items-start gap-1.5 text-brick"
                           >
-                            <AlertTriangle className="h-3.5 w-3.5 text-google-red mt-0.5 shrink-0" />
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brick" />
                             <span>{wo}</span>
                           </li>
                         ))}
@@ -738,8 +672,8 @@ export function OverviewPage({
                   </div>
                 </div>
               ) : (
-                <div className="py-6 text-center text-xs text-light-text-muted dark:text-dark-text-muted">
-                  Optimize a scenario to view AI executive briefing and actions.
+                <div className="py-6 text-center text-[12.5px] text-ink-muted">
+                  Optimize a scenario to view AI executive briefing and NLI claim grounding.
                 </div>
               )}
             </div>
@@ -750,24 +684,24 @@ export function OverviewPage({
               {allChecks.map((chk, i) => (
                 <div
                   key={i}
-                  className="flex items-start justify-between rounded border border-light-border bg-light-elevated p-2.5 text-xs dark:border-dark-border dark:bg-dark-surface"
+                  className="flex items-start justify-between rounded-xl border border-paper-line bg-paper-elevated p-2.5 text-[12.5px]"
                 >
                   <div>
-                    <div className="font-bold text-light-text-primary dark:text-dark-text-primary">
-                      <span className="font-mono text-google-blue dark:text-google-blue">
+                    <div className="font-semibold text-ink-primary">
+                      <span className="font-mono text-olive-600">
                         {chk.layer}
                       </span>
                       : {chk.check_name}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-light-text-muted dark:text-dark-text-muted">
+                    <div className="mt-0.5 text-[11.5px] text-ink-muted">
                       {chk.details}
                     </div>
                   </div>
                   <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold ${
                       chk.verdict === "PASS"
-                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                        ? "bg-moss-soft text-moss"
+                        : "bg-brick-soft text-brick"
                     }`}
                   >
                     {chk.verdict}

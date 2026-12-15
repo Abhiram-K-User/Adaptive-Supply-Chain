@@ -10,6 +10,7 @@ import type {
   HealthResponse,
   IngestEventPayload,
   LLMStatusResponse,
+  LiveTelemetrySummary,
   MitigateEventPayload,
   MitigateEventResponse,
   NetworkSummaryResponse,
@@ -108,6 +109,11 @@ export const asciApi = {
   getPortActivity: (days = 30) => requestJson<PortActivityResponse>(`/ports/activity?days=${days}`),
 
   getDataSources: () => requestJson<DataSourcesResponse>("/sources"),
+
+  refreshTelemetry: () =>
+    requestJson<LiveTelemetrySummary>("/telemetry/refresh", {
+      method: "POST",
+    }),
 
   findRoutes: (source: string, destination: string) =>
     requestJson<RoutesResponse>(

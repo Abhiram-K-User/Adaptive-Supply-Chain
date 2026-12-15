@@ -54,6 +54,8 @@ class TrainingReport:
     auroc_rewrite: float
     mean_cost_savings_vs_always_full: float
     checkpoint_path: str | None = None
+    temperature: float = 1.0
+    ece_before_calibration: float = 0.0
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize report into primitive dictionary."""
@@ -97,6 +99,39 @@ def _compute_binary_auroc(labels: np.ndarray, scores: np.ndarray) -> float:
     tpr = np.concatenate(([0.0], tps / float(n_pos)))
     fpr = np.concatenate(([0.0], fps / float(n_neg)))
     return round(float(np.trapezoid(tpr, fpr)), 5)
+
+
+def calibrate_policy_temperature(
+    policy: MaskedMLPPolicy,
+    x_val: torch.Tensor,
+    m_val: torch.Tensor,
+    y_val: torch.Tensor,
+) -> float:
+    """
+    Post-hoc validation temperature scaling minimizing (ECE, NLL) while
+    preserving argmax ordering and strict zero mask violations.
+    """
+    if x_val.size(0) == 0:
+        return 1.0
+    policy.eval()
+    best_t = 1.0
+    best_score = (float("inf"), float("inf"))
+    candidates = [1.0, *[float(v) for v in np.geomspace(0.25, 8.0, 40)]]
+    with torch.no_grad():
+        for cand_t in candidates:
+            policy.temperature.fill_(cand_t)
+            masked_logits, val_probs = policy(x_val, m_val)
+            val_preds = torch.argmax(val_probs, dim=-1)
+            val_correct = (val_preds == y_val).cpu().numpy().astype(np.float64)
+            val_conf = val_probs.max(dim=-1).values.cpu().numpy()
+            ece = _compute_ece(val_conf, val_correct, num_bins=10)
+            nll = float(nn.functional.cross_entropy(masked_logits, y_val).item())
+            score = (ece, nll)
+            if score < best_score:
+                best_score = score
+                best_t = cand_t
+        policy.temperature.fill_(best_t)
+    return round(best_t, 4)
 
 
 def _split_samples_by_episode(
@@ -187,10 +222,16 @@ def train_masked_mlp_controller(
         train_preds = torch.argmax(train_probs, dim=-1)
         train_acc = float((train_preds == y_train).float().mean().item())
 
+        _, val_probs_raw = policy(x_val, m_val)
+        val_preds_raw = torch.argmax(val_probs_raw, dim=-1)
+        val_correct = (val_preds_raw == y_val).cpu().numpy().astype(np.float64)
+        val_acc = float(np.mean(val_correct))
+        ece_before = _compute_ece(val_probs_raw.max(dim=-1).values.cpu().numpy(), val_correct, num_bins=10)
+
+        best_temp = calibrate_policy_temperature(policy, x_val, m_val, y_val)
+
         _, val_probs = policy(x_val, m_val)
         val_preds = torch.argmax(val_probs, dim=-1)
-        val_correct = (val_preds == y_val).cpu().numpy().astype(np.float64)
-        val_acc = float(np.mean(val_correct))
 
         # Check strict mask validity across all validation predictions
         pred_valid = m_val[torch.arange(x_val.size(0)), val_preds]
@@ -238,6 +279,8 @@ def train_masked_mlp_controller(
                 "val_accuracy": round(val_acc, 5),
                 "mask_violation_rate": round(mask_violation_rate, 6),
                 "ece": ece,
+                "ece_before_calibration": ece_before,
+                "temperature": best_temp,
                 "auroc_rewrite": auroc_rewrite,
             },
         )
@@ -255,6 +298,8 @@ def train_masked_mlp_controller(
         auroc_rewrite=auroc_rewrite,
         mean_cost_savings_vs_always_full=round(mean_savings, 5),
         checkpoint_path=saved_path,
+        temperature=best_temp,
+        ece_before_calibration=ece_before,
     )
     return policy, report
 

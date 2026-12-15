@@ -157,14 +157,14 @@ npm run dev
 
 ### 4.1. 5-Stage Agentic Pipeline
 1. **Stage A (Perception)**: Multimodal ingestion (GDACS, GDELT/RSS, Open-Meteo Weather, IMF PortWatch) + live market/corridor telemetry (ECB Frankfurter USD/INR FX, weather-coupled road speeds, optional TomTom traffic) with `<UNTRUSTED_DOCUMENT>` prompt injection boundaries.
-2. **Stage B (Corridor Risk)**: Tier-1 BFS & Tier-2 BPR dynamic congestion propagation with Time-to-Line-Stop (TTLS) plant forecasts.
-3. **Stage C (Neural Agentic RAG Controller)**: Persistent FAISS vector store (`BAAI/bge-small-en-v1.5`), Cross-Encoder evidence grading (`ms-marco-MiniLM-L-6-v2`), Groq prompt-isolated query reformulation (`REWRITE_QUERY`), time-series recovery curves, and PyTorch `MaskedMLPPolicy`.
-4. **Stage D (Dual-Solver LP Optimizer)**: Multi-commodity flow allocation via **Google OR-Tools GLOP** primary LP solver independently verified by **SciPy HiGHS** dual-solver ($< 0.1\%$ gap) + L1–L3 verifiers.
-5. **Stage E (Control Tower)**: Route finder, Cytoscape network graph, Leaflet geospatial visualization, and citation- + NLI-entailment-verified (`nli-deberta-v3-small`) Groq executive briefing.
+2. **Stage B (Corridor Risk)**: Tier-1 BFS, Tier-2 BPR dynamic congestion propagation, and **Tier-3 Pure-PyTorch edge-conditioned Message-Passing GNN** (`CorridorPropagationGNN`), with Time-to-Line-Stop (TTLS) plant forecasts.
+3. **Stage C (Neural Agentic RAG Controller)**: Persistent FAISS vector store (`BAAI/bge-small-en-v1.5`), Cross-Encoder evidence grading (`ms-marco-MiniLM-L-6-v2`), Groq prompt-isolated query reformulation (`REWRITE_QUERY`), PortWatch weekly-seasonal Holt-Winters conformal forecasting + empirical recovery curves, **15-scenario Monte Carlo CVaR sampling** (`5–30` configurable draws), and **temperature-calibrated** PyTorch `MaskedMLPPolicy`.
+4. **Stage D (Dual-Solver LP Optimizer)**: Multi-commodity flow allocation (`CVaR` over empirical Monte Carlo scenarios) via **Google OR-Tools GLOP** primary LP solver independently verified by **SciPy HiGHS** dual-solver ($< 0.1\%$ gap) + L1–L3 verifiers.
+5. **Stage E (Control Tower)**: Interactive conformal prediction charts (`ConformalForecastChart`), Tier-3 GNN & Monte Carlo sandbox controls, Cytoscape network graph, Leaflet geospatial visualization, and citation- + NLI-entailment-verified (`nli-deberta-v3-small`) Groq executive briefing.
 
-### 4.2. Dual-Theme Enterprise UI
-- **Primary Dark Reference**: High-contrast black and charcoal layered dashboard with glowing SVG trajectory sparklines, capsule metric pills, and ambient depth.
-- **Light Theme**: Crisp enterprise GDG theme with high readability and consistent semantic tokens.
+### 4.2. Warm Editorial Control Tower UI
+- **Paper-Light Editorial Palette**: Grounded `#f3f0e8` / `#fbfaf6` paper cards (`#e4dfd3` borders) paired with olive (`#56661a`) and lime (`#d4ee5e`) interactive accents and `Instrument Serif` / `DM Sans` / `JetBrains Mono` typography.
+- **Interactive Telemetry & Model Controls**: Top navbar FX/capability telemetry bar, `ConformalForecastChart` (observed calls + dashed Holt-Winters forecast + shaded 90% split-conformal bands), Tier 1–3 propagation selector, Monte Carlo scenario draw slider, and Workstream 1–4 execution trace metric badges.
 - **Iconography**: 100% strict adherence to Lucide React SVG vectors (zero emojis).
 
 ---

@@ -79,7 +79,7 @@ export function TraceView({ planResponse }: TraceViewProps) {
 
   return (
     <div className="space-y-4">
-      <section className="rounded-2xl border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
+      <section className="card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-sm font-bold text-light-text-primary dark:text-dark-text-primary">
@@ -179,7 +179,7 @@ export function TraceView({ planResponse }: TraceViewProps) {
         )}
       </section>
 
-      {traces.length > 0 && <section className="rounded-2xl border border-light-border bg-white p-4 dark:border-dark-border dark:bg-dark-card">
+      {traces.length > 0 && <section className="card p-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-sm font-bold">Cost and evidence sufficiency by step</h3>
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={autoRefresh}
@@ -204,12 +204,46 @@ export function TraceView({ planResponse }: TraceViewProps) {
             {traces.map(t => <option key={t.step_index} value={t.step_index}>#{t.step_index} {t.operator_type}</option>)}
           </select>
         </label>
-        {inspected && <div className="mt-3 rounded-xl border border-light-border p-3 text-xs dark:border-dark-border" aria-live="polite">
+        {inspected && <div className="mt-3 rounded-xl border border-paper-line bg-paper-elevated p-3 text-xs" aria-live="polite">
           <strong>#{inspected.step_index} {inspected.operator_type}</strong>
-          <p className="mt-1">{inspected.output_summary}</p>
-          {inspected.metrics?.sufficiency_after !== undefined && <p className="mt-2">
+          <p className="mt-1 text-ink-secondary">{inspected.output_summary}</p>
+          {inspected.metrics?.sufficiency_after !== undefined && <p className="mt-2 font-mono text-[11px] text-ink-primary">
             Sufficiency: {inspected.metrics.sufficiency_after.toFixed(3)} · Change: {((inspected.metrics.sufficiency_after - (inspected.metrics.sufficiency_before ?? 0))).toFixed(3)} · Step cost: ${inspected.cost.toFixed(4)}
           </p>}
+          {(inspected.metrics?.grader_backend ||
+            inspected.metrics?.rewrite_backend ||
+            inspected.metrics?.scenario_sampling_mode ||
+            inspected.metrics?.recovery_source ||
+            inspected.metrics?.empirical_residual_cv !== undefined) && (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {inspected.metrics?.grader_backend && (
+                <span className="rounded-full border border-paper-line bg-paper-card px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
+                  grader: {inspected.metrics.grader_backend}
+                </span>
+              )}
+              {inspected.metrics?.rewrite_backend && (
+                <span className="rounded-full border border-paper-line bg-paper-card px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
+                  rewrite: {inspected.metrics.rewrite_backend}
+                </span>
+              )}
+              {inspected.metrics?.scenario_sampling_mode && (
+                <span className="rounded-full border border-moss/30 bg-moss-soft px-2 py-0.5 font-mono text-[10px] text-moss">
+                  scenarios: {inspected.metrics.scenario_sampling_mode}
+                  {inspected.metrics?.scenario_count ? ` (${inspected.metrics.scenario_count})` : ""}
+                </span>
+              )}
+              {inspected.metrics?.recovery_source && (
+                <span className="rounded-full border border-paper-line bg-paper-card px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
+                  recovery: {inspected.metrics.recovery_source}
+                </span>
+              )}
+              {inspected.metrics?.empirical_residual_cv !== undefined && (
+                <span className="rounded-full border border-paper-line bg-paper-card px-2 py-0.5 font-mono text-[10px] text-ink-secondary">
+                  residual CV: {inspected.metrics.empirical_residual_cv.toFixed(3)}
+                </span>
+              )}
+            </div>
+          )}
           {(inspected.metrics?.query || inspected.metrics?.query_before) && <p className="mt-2 break-words"><strong>Query:</strong> {inspected.metrics.query_before ?? inspected.metrics.query}</p>}
           {inspected.metrics?.query_after && <p className="mt-2 break-words"><strong>Rewritten query:</strong> {inspected.metrics.query_after}</p>}
         </div>}
@@ -218,22 +252,22 @@ export function TraceView({ planResponse }: TraceViewProps) {
       {/* Timeline Steps */}
       <section className="space-y-3">
         {traces.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-light-border bg-white p-8 text-center text-xs text-light-text-muted dark:border-dark-border dark:bg-dark-card dark:text-dark-text-muted">
+          <div className="card border-dashed p-8 text-center text-xs text-ink-muted">
             No operator execution trace loaded. Run an optimization scenario to populate trace timeline.
           </div>
         ) : (
-          <div className="relative border-l-2 border-light-border dark:border-dark-border ml-4 pl-6 space-y-4">
+          <div className="relative border-l-2 border-paper-line ml-4 pl-6 space-y-4">
             {traces.map((trace) => (
               <div
                 key={`${trace.step_index}-${trace.operator_type}`}
-                className="relative rounded-2xl border border-light-border bg-white p-3.5 shadow-sm hover:shadow-md transition dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card"
+                className="card relative p-3.5 transition hover:shadow-md"
               >
                 {/* Node on timeline */}
-                <span className="absolute -left-[31px] top-3.5 flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 ring-4 ring-white dark:bg-accent-cyan dark:ring-dark-bg" />
+                <span className="absolute -left-[31px] top-3.5 flex h-4 w-4 items-center justify-center rounded-full bg-olive-600 ring-4 ring-paper" />
 
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-border dark:border-dark-border pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-2">
                   <div className="flex items-center gap-2">
-                    <span className="rounded bg-teal-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-teal-800 dark:bg-teal-950/60 dark:text-accent-cyan">
+                    <span className="rounded bg-lime-soft px-1.5 py-0.5 font-mono text-[10px] font-bold text-olive-600">
                       Step #{trace.step_index}
                     </span>
                     <span className="font-mono text-xs font-bold text-light-text-primary dark:text-dark-text-primary">

@@ -13,6 +13,7 @@ from asci.core.contracts import OperatorResult, PipelineConfig
 from asci.core.registry import get_canonical_registry
 from asci.core.state import PipelineState
 from asci.stages.stage_a_events import StageAEventPerception
+from asci.stages.stage_b_gnn import Tier3GNNPropagationSimulator
 from asci.stages.stage_b_graph import StageBCorridorRisk
 from asci.stages.stage_b_propagate import (
     Tier1PropagationSimulator,
@@ -40,7 +41,12 @@ class WalkingSkeletonPipeline:
         stage_c: StageCController | None = None,
         stage_d: StageDOptimiserAndVerifier | None = None,
         stage_e: StageEDashboard | None = None,
-        propagate: Tier1PropagationSimulator | Tier2DynamicCongestionSimulator | None = None,
+        propagate: (
+            Tier1PropagationSimulator
+            | Tier2DynamicCongestionSimulator
+            | Tier3GNNPropagationSimulator
+            | None
+        ) = None,
         enable_propagate_step: bool = False,
     ) -> None:
         self.stage_a = stage_a or StageAEventPerception()
@@ -70,10 +76,18 @@ class WalkingSkeletonPipeline:
         vector_store = SemanticVectorStore(registry=registry)
         ts_store = TimeSeriesStore(registry=registry)
         decision_store = DecisionTraceStore()
-        prop_op: Tier1PropagationSimulator | Tier2DynamicCongestionSimulator = (
-            Tier2DynamicCongestionSimulator(graph_store=graph_store, registry=registry)
-            if cfg.propagation_tier >= 2
-            else Tier1PropagationSimulator(graph_store=graph_store, registry=registry)
+        prop_op: (
+            Tier1PropagationSimulator
+            | Tier2DynamicCongestionSimulator
+            | Tier3GNNPropagationSimulator
+        ) = (
+            Tier3GNNPropagationSimulator(graph_store=graph_store, registry=registry)
+            if cfg.propagation_tier == 3
+            else (
+                Tier2DynamicCongestionSimulator(graph_store=graph_store, registry=registry)
+                if cfg.propagation_tier >= 2
+                else Tier1PropagationSimulator(graph_store=graph_store, registry=registry)
+            )
         )
         return cls(
             stage_a=StageAEventPerception(registry=registry),
@@ -157,6 +171,7 @@ __all__ = [
     "StageBCorridorRisk",
     "Tier1PropagationSimulator",
     "Tier2DynamicCongestionSimulator",
+    "Tier3GNNPropagationSimulator",
     "StageCController",
     "StageDOptimiserAndVerifier",
     "StageEDashboard",

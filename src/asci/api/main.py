@@ -117,12 +117,14 @@ class GeneratePlanRequest(BaseModel):
     risk_mode: Literal["DETERMINISTIC", "EXPECTED_COST", "CVAR"] = Field(default="EXPECTED_COST")
     cvar_alpha: float = Field(default=0.90, ge=0.5, lt=1.0)
     solver_type: Literal["OR_TOOLS", "NETWORKX"] = Field(default="OR_TOOLS")
-    propagation_tier: Literal[1, 2] = Field(default=2)
+    propagation_tier: Literal[1, 2, 3] = Field(default=2)
     enable_llm: bool = Field(default=False)
     llm_provider: Literal["auto", "groq", "gemini", "openai", "ollama", "deterministic"] | None = None
     controller_mode: Literal["rule_router", "learned_mlp", "always_full", "fixed_rag", "no_rag"] = Field(
         default="rule_router"
     )
+    scenario_sampling_mode: Literal["discrete_3", "monte_carlo"] = Field(default="monte_carlo")
+    scenario_count: int = Field(default=15, ge=3, le=30)
 
 
 class PlanResponse(BaseModel):
@@ -181,7 +183,7 @@ class WhatIfRequest(BaseModel):
     capacity_multiplier: float = Field(default=0.35, ge=0.0, le=1.0)
     duration_days: float = Field(default=4.0, gt=0.0, le=30.0)
     risk_mode: Literal["DETERMINISTIC", "EXPECTED_COST", "CVAR"] = "CVAR"
-    propagation_tier: Literal[1, 2] = 2
+    propagation_tier: Literal[1, 2, 3] = 2
     baseline_plan_id: str | None = None
 
 
@@ -358,6 +360,10 @@ def create_app(
             "nli_backend": stage_e.briefing_generator.entailment_backend,
             "fx_source": live_telemetry.fx_source,
             "telemetry_mode": live_telemetry.mode,
+            "forecast_method": "seasonal_holt_winters_conformal",
+            "default_scenario_mode": "monte_carlo_15",
+            "policy_calibrated": "temperature_scaled",
+            "propagation_tiers": "1,2,3",
         }
 
     @api.get("/registry", tags=["Registry"])
@@ -639,6 +645,7 @@ def create_app(
                 "latest_date": series[-1].obs_date if series else None,
                 "latest_calls": series[-1].vessel_calls if series else None,
                 "z_score": z, "drop_ratio": drop,
+                "forecast": timeseries_store.forecast_entity_calls(p.id, horizon_days=7).model_dump(mode="json"),
             })
         network_baseline = sum(float(p.metadata.get("baseline_daily_vessel_calls") or 0) for p in ports)
         return {
@@ -652,6 +659,22 @@ def create_app(
                 for d, v in sorted(by_date.items())
             ],
         }
+
+    @api.get("/ports/{entity_id}/forecast", tags=["Network"])
+    def get_port_forecast(
+        entity_id: str,
+        horizon_days: int = Query(default=7, ge=1, le=21),
+    ) -> dict[str, Any]:
+        """7-day Holt-Winters + 90% split-conformal vessel-call forecast for a canonical port."""
+        if not registry.validate_id(entity_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Entity '{entity_id}' not found in active registry.",
+            )
+        return timeseries_store.forecast_entity_calls(
+            entity_id,
+            horizon_days=horizon_days,
+        ).model_dump(mode="json")
 
     _osrm_cache: dict[str, Any] = {}
 
@@ -927,6 +950,8 @@ def create_app(
             enable_llm=req.enable_llm,
             llm_provider=req.llm_provider,
             controller_mode=req.controller_mode,
+            scenario_sampling_mode=req.scenario_sampling_mode,
+            scenario_count=req.scenario_count,
         )
         rng = random.Random(cfg.random_seed)
 

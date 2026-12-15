@@ -260,3 +260,13 @@ flowchart TD
 | **G3** | **Fault Catch Rate** (W6) | L1–L3 verifiers catch $\ge 99\%$ of injected synthetic plan faults | ✅ **PASSED** | `tests/unit/test_gate_g3_fault_mutations.py` (100% caught) |
 | **G4** | **Learned Policy** (W11) | Masked policy emits valid operators; $\ge 95\%$ citation support | ✅ **PASSED — existing ID/masking audit** | All six `test_learned_policy.py` cases passed. This audit validates citation IDs, not entailment; Phase 8 Study 4's semantic support target is **not met**. |
 | **G5** | **Reproducibility** (W14) | Full benchmark suite & demo run from a single command in Docker | ⏳ **PENDING** | Multi-stage `Dockerfile`, `scripts/run_all_benchmarks.py`, & `rehearse_demo.py` ready; full UI rehearsal & offline Docker run pending |
+
+---
+
+## 6. Workstreams 1–5 Determinism Overhaul Summary
+
+- **Workstream 1 — Neural Agentic RAG**: Persistent FAISS dense index (`BAAI/bge-small-en-v1.5`), Cross-Encoder evidence sufficiency grading (`ms-marco-MiniLM-L-6-v2`), and Groq-powered prompt-isolated `REWRITE_QUERY`.
+- **Workstream 2 — DeBERTa NLI Claim Verification**: NLI entailment verification (`cross-encoder/nli-deberta-v3-small`) over Stage E executive briefings reporting `claim_support_rate`, `contradiction_count`, and per-claim entailment labels.
+- **Workstream 3 — Live FX, Weather & Traffic Telemetry**: Live ECB Frankfurter USD/INR currency rates, Open-Meteo weather-coupled edge speed multipliers, and optional TomTom corridor congestion integration via `/telemetry/refresh`.
+- **Workstream 4 — Holt-Winters Conformal Forecasting & Monte Carlo CVaR**: Additive weekly-seasonal Holt-Winters port call forecasts with 90% split-conformal bands, empirical PortWatch cyclone recovery curves, and 15-scenario correlated Monte Carlo CVaR sampling.
+- **Workstream 5 — Temperature-Calibrated Policy, Tier-3 PyTorch GNN & Control Tower UI**: Validation-calibrated `MaskedMLPPolicy` temperature scaling (`temperature` buffer persisted across checkpoints), Pure-PyTorch 2-layer directed edge-conditioned `CorridorPropagationGNN` (`propagation_tier=3`), and unified warm editorial Control Tower UI exposing Conformal charts, Tier-3 GNN, Monte Carlo draw controls, FX refresh, and NLI verification badges.

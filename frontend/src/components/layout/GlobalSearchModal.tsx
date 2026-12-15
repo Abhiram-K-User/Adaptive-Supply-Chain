@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  Boxes,
-  Building2,
   Cpu,
   FileText,
   LayoutDashboard,
   MapPin,
   Network,
+  Route,
   Search,
   TrendingUp,
   X,
@@ -87,14 +86,13 @@ export function GlobalSearchModal({
     category: string;
     icon: typeof LayoutDashboard;
   }> = [
+    { id: "routes", name: "Route & Disruption Finder", category: "Operations", icon: Route },
     { id: "overview", name: "Overview Command Center", category: "Operations", icon: LayoutDashboard },
     { id: "network", name: "Supply Chain Network", category: "Operations", icon: Network },
-    { id: "inventory", name: "Inventory Management", category: "Operations", icon: Boxes },
     { id: "forecasting", name: "Demand Forecasting", category: "Intelligence", icon: TrendingUp },
-    { id: "suppliers", name: "Supplier & Port Intelligence", category: "Intelligence", icon: Building2 },
     { id: "risk", name: "Risk & Disruptions", category: "Intelligence", icon: AlertTriangle },
     { id: "optimization", name: "Optimization Engine", category: "Decision Engine", icon: Cpu },
-    { id: "analytics", name: "Analytics & Reports", category: "Decision Engine", icon: FileText },
+    { id: "analytics", name: "Records & Analytics", category: "Decision Engine", icon: FileText },
   ];
 
   const filteredPages = useMemo(() => {
@@ -111,7 +109,7 @@ export function GlobalSearchModal({
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 p-4 pt-20 backdrop-blur-sm animate-fade-in">
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-md border border-light-border bg-white dark:border-dark-border dark:bg-dark-card shadow-2xl transition-all"
+        className="w-full max-w-2xl overflow-hidden rounded-2xl border border-paper-line bg-paper-card shadow-2xl transition-all"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Search Input Bar */}

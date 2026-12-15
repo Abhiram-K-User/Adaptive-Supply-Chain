@@ -13,6 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from asci.core.registry import CanonicalEntityRegistry, EntityType, get_canonical_registry
+from asci.uskl.forecasting import (
+    PortForecastResult,
+    fit_empirical_recovery_curve,
+    forecast_port_calls,
+)
 
 
 @dataclass(frozen=True)
@@ -230,6 +235,47 @@ class TimeSeriesStore:
             if rows:
                 return [float(r["capacity_multiplier"]) for r in rows]
             return [0.2, 0.5, 0.75, 0.9, 1.0]
+
+    def forecast_entity_calls(
+        self,
+        entity_id: str,
+        horizon_days: int = 7,
+        window_days: int = 90,
+    ) -> PortForecastResult:
+        """Fit Holt-Winters + 90% split-conformal forecast on recent PortWatch vessel calls."""
+        obs = self.query_recent_series(entity_id, window_days=window_days)
+        return forecast_port_calls(entity_id, obs, horizon_days=horizon_days)
+
+    def get_empirical_recovery_distribution(
+        self,
+        entity_id: str,
+        hazard_type: str,
+        window_days: int = 90,
+    ) -> dict[str, Any]:
+        """Return empirical PortWatch drop-recovery episodes + residual CV, falling back to priors."""
+        obs = self.query_recent_series(entity_id, window_days=window_days)
+        mean_curve, episodes = fit_empirical_recovery_curve(obs)
+        fc = forecast_port_calls(entity_id, obs, horizon_days=7)
+        if obs:
+            mean_calls = sum(o.vessel_calls for o in obs) / len(obs)
+            residual_cv = round(min(1.0, fc.residual_std / max(0.5, mean_calls)), 4)
+        else:
+            residual_cv = 0.15
+
+        prior_curve = self.get_recovery_curve(entity_id, hazard_type)
+        if mean_curve:
+            return {
+                "curve": mean_curve,
+                "episodes": episodes,
+                "residual_cv": residual_cv,
+                "source": "empirical_portwatch",
+            }
+        return {
+            "curve": prior_curve,
+            "episodes": [],
+            "residual_cv": residual_cv,
+            "source": "calibrated_prior",
+        }
 
     def record_realized_outcome(
         self,

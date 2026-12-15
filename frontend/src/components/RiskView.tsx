@@ -25,9 +25,9 @@ import type {
   DisruptionEvent,
   FeedsStatusResponse,
   PlanResponse,
+  PlannerControlsState,
   TrustTier,
 } from "../types/asci";
-import type { PlannerControlsState } from "./EventWorkbench";
 
 interface RiskViewProps {
   events: DisruptionEvent[];
@@ -194,8 +194,8 @@ export function RiskView({
       </div>
 
       {/* 2. Live Feed Status Strip */}
-      <div className="rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-border dark:border-dark-border pb-3">
+      <div className="card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-3">
           <div className="flex items-center gap-2">
             <Radio className="h-4 w-4 text-teal-600 dark:text-accent-cyan animate-pulse" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
@@ -291,8 +291,8 @@ export function RiskView({
       {/* 3. Disruption Events & Ingestion Workbench */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Left 2 Cols: Active Corroborated Disruption Events List */}
-        <div className="lg:col-span-2 overflow-hidden rounded-md border border-light-border bg-white shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-light-border dark:border-dark-border p-3.5 bg-light-surface-subtle dark:bg-dark-surface">
+        <div className="card lg:col-span-2 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-paper-line bg-paper-elevated p-3.5">
             <div>
               <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
                 Corroborated Disruption Incidents ({filteredEvents.length})
@@ -516,8 +516,8 @@ export function RiskView({
         </div>
 
         {/* Right Col: Ingestion Workbench & Security Presets */}
-        <div className="rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card space-y-4">
-          <div className="border-b border-light-border dark:border-dark-border pb-3">
+        <div className="card p-4 space-y-4">
+          <div className="border-b border-paper-line pb-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
               Scenario Ingestion Workbench
             </h3>

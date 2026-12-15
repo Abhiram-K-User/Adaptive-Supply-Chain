@@ -112,7 +112,12 @@ class PortWatchAnomalyDetector:
         """Live IMF PortWatch ArcGIS query for every registry port with a PortWatch id."""
         id_map = self._portid_map()
         port_ids = ",".join(f"'{pid}'" for pid in sorted(id_map))
-        days = 30 if len(id_map) > 8 else 45  # stay under the 2,000-row ArcGIS transfer limit
+        default_days = 60 if len(id_map) > 8 else 90  # keep 16 ports * 60d (~960 rows) under 2,000-row ArcGIS limit
+        try:
+            env_days = int(os.environ.get("ASCI_PORTWATCH_WINDOW_DAYS") or default_days)
+        except ValueError:
+            env_days = default_days
+        days = max(14, min(90, env_days))
         resp = httpx.get(
             self.api_url,
             params={

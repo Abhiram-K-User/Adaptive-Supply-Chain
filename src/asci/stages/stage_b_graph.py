@@ -21,6 +21,7 @@ from asci.core.state import (
     PipelineState,
     PipelineStatus,
 )
+from asci.stages.stage_b_gnn import propagate_graph_context_tier3_gnn
 from asci.stages.stage_b_propagate import (
     propagate_graph_context,
     propagate_graph_context_tier2,
@@ -139,7 +140,26 @@ class StageBCorridorRisk:
         redistributed_loads: dict[str, float] = {}
         edge_congestion_ratios: dict[str, float] = {}
         if cfg.enable_propagation:
-            if cfg.propagation_tier >= 2:
+            if cfg.propagation_tier == 3:
+                (
+                    node_multipliers,
+                    edge_multipliers,
+                    propagated_delays,
+                    impacted_nodes,
+                    redistributed_loads,
+                    edge_congestion_ratios,
+                ) = propagate_graph_context_tier3_gnn(
+                    graph_store=self.graph_store,
+                    registry=self.registry,
+                    affected_nodes=affected_nodes,
+                    severity=event.severity,
+                    k_hops=k_hops,
+                    base_node_multipliers=node_multipliers,
+                    base_edge_multipliers=edge_multipliers,
+                    seed=cfg.random_seed,
+                )
+                prop_tier = 3
+            elif cfg.propagation_tier >= 2:
                 (
                     node_multipliers,
                     edge_multipliers,
@@ -415,8 +435,13 @@ class StageBCorridorRisk:
             input_summary=f"Event {event.event_id} at {primary_node}, k={k_hops}",
             output_summary=(
                 f"Impacted nodes={len(impacted_nodes)}, paths={len(path_metrics)}, "
-                f"critical plants={sum(1 for ls in line_stop_metrics if ls.time_to_line_stop_days < 1.5)}"
+                f"tier={prop_tier}, critical plants={sum(1 for ls in line_stop_metrics if ls.time_to_line_stop_days < 1.5)}"
             ),
+            metrics={
+                "propagation_tier": prop_tier,
+                "impacted_nodes": len(impacted_nodes),
+                "paths": len(path_metrics),
+            },
             duration_ms=round(duration_ms, 2),
             cost=op_cost,
             seed=cfg.random_seed,

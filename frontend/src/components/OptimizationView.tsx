@@ -20,17 +20,17 @@ import {
 import { asciApi } from "../api/client";
 import { DonutChart } from "./charts/Charts";
 import { KpiCard } from "./common/KpiCard";
-import { WhatIfPlaceholderView } from "./WhatIfPlaceholderView";
+import { WhatIfSandboxView } from "./WhatIfSandboxView";
 import type {
   CanonicalEntity,
   DecisionRecord,
   DisruptionEvent,
   MitigationPlan,
+  PlannerControlsState,
   PlanResponse,
   RiskMode,
   SolverType,
 } from "../types/asci";
-import type { PlannerControlsState } from "./EventWorkbench";
 
 interface OptimizationViewProps {
   entities: CanonicalEntity[];
@@ -91,6 +91,8 @@ export function OptimizationView({
           propagation_tier: controls.propagationTier,
           solver_type: controls.solverType,
           controller_mode: controls.controllerMode,
+          scenario_sampling_mode: controls.scenarioSamplingMode,
+          scenario_count: controls.scenarioCount,
           enable_llm: false,
         });
         setDetBaselinePlan(res.plan ?? null);
@@ -208,17 +210,17 @@ export function OptimizationView({
       {/* 2. Solver Controls & Formulation Configuration */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* Left Column: Parameter Configuration */}
-        <div className="rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card space-y-4">
-          <div className="border-b border-light-border dark:border-dark-border pb-3 space-y-1.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-light-text-primary dark:text-dark-text-primary">
+        <div className="card p-4 space-y-4">
+          <div className="border-b border-paper-line pb-3 space-y-1.5">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">
               Optimization Formulation &amp; Constraints
             </h3>
-            <p className="text-[11px] text-light-text-secondary dark:text-dark-text-secondary">
-              Configure mathematical solver engine and risk sensitivity
+            <p className="text-[11.5px] text-ink-muted">
+              Configure mathematical solver engine, GNN tier &amp; Monte Carlo scenarios
             </p>
             {activeEvent && (
-              <div className="flex items-center justify-between rounded-lg border border-light-border bg-light-surface-subtle px-2.5 py-1.5 text-[10px] dark:border-dark-border dark:bg-dark-surface">
-                <span className="font-mono font-bold text-light-text-primary dark:text-dark-text-primary truncate">
+              <div className="flex items-center justify-between rounded-lg border border-paper-line bg-paper-elevated px-2.5 py-1.5 text-[10px]">
+                <span className="font-mono font-bold text-ink-primary truncate">
                   Target: {activeEvent.primary_entity_id} ({activeEvent.event_id})
                 </span>
                 <span
@@ -282,24 +284,79 @@ export function OptimizationView({
 
             {/* Propagation Tier */}
             <div>
-              <label className="block text-[11px] font-semibold text-light-text-secondary dark:text-dark-text-secondary mb-1">
+              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
                 Congestion Propagation Model
               </label>
               <select
                 value={controls.propagationTier}
                 onChange={(e) =>
                   onChangeControls({
-                    propagationTier: Number(e.target.value) as 1 | 2,
+                    propagationTier: Number(e.target.value) as 1 | 2 | 3,
                   })
                 }
-                className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary"
+                className="w-full rounded-xl border border-paper-line bg-paper-elevated p-2 text-xs text-ink-primary focus:outline-none"
               >
+                <option value={3}>
+                  Tier-3 PyTorch Message-Passing GNN (Edge-Conditioned)
+                </option>
                 <option value={2}>
                   Tier-2 Dynamic BPR Delay Load Spillover (OSMnx)
                 </option>
                 <option value={1}>Tier-1 Hop-Decay BFS Propagation</option>
               </select>
             </div>
+
+            {/* Scenario Sampling Engine (Workstream 4) */}
+            <div>
+              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
+                CVaR Scenario Sampling Engine
+              </label>
+              <select
+                value={controls.scenarioSamplingMode}
+                onChange={(e) =>
+                  onChangeControls({
+                    scenarioSamplingMode: e.target.value as "monte_carlo" | "discrete_3",
+                  })
+                }
+                className="w-full rounded-xl border border-paper-line bg-paper-elevated p-2 text-xs text-ink-primary focus:outline-none"
+              >
+                <option value="monte_carlo">
+                  Monte Carlo Continuous Sampling (Empirical Correlated)
+                </option>
+                <option value="discrete_3">
+                  Discrete 3-Scenario Baseline (Fast Audit)
+                </option>
+              </select>
+            </div>
+
+            {controls.scenarioSamplingMode === "monte_carlo" && (
+              <div>
+                <div className="flex items-center justify-between text-[11px] mb-1">
+                  <span className="font-semibold text-ink-secondary">
+                    Monte Carlo Scenarios
+                  </span>
+                  <span className="font-mono font-bold text-olive-600">
+                    {controls.scenarioCount} draws
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={30}
+                  step={1}
+                  value={controls.scenarioCount}
+                  onChange={(e) =>
+                    onChangeControls({ scenarioCount: Number(e.target.value) })
+                  }
+                  className="w-full accent-[#56661a]"
+                />
+                <div className="flex justify-between text-[10px] text-ink-muted">
+                  <span>5 (Fast)</span>
+                  <span>15 (Default)</span>
+                  <span>30 (High tail resolution)</span>
+                </div>
+              </div>
+            )}
 
             {/* Stage C Agentic-RAG Controller Policy (Gate G4) */}
             <div>
@@ -316,10 +373,10 @@ export function OptimizationView({
                 className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary"
               >
                 <option value="learned_mlp">
-                  Learned Masked MLP Policy (Gate G4 PyTorch)
+                  Learned Masked MLP Policy (Calibrated PyTorch)
                 </option>
                 <option value="rule_router">
-                  Rule Router (Gate G1 Heuristic Default)
+                  Rule Router (Heuristic Default)
                 </option>
                 <option value="always_full">Always Full RAG (Baseline)</option>
                 <option value="fixed_rag">Fixed RAG (Single Pass Baseline)</option>
@@ -359,7 +416,7 @@ export function OptimizationView({
               type="button"
               onClick={onRunOptimization}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B1B18] hover:bg-slate-800 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+              className="btn-lime flex w-full items-center justify-center gap-2 rounded-full p-2.5 text-xs font-semibold transition disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5 fill-current" />
               <span>{busy ? "Solving..." : "Solve Optimal Flow Allocation"}</span>
@@ -416,7 +473,7 @@ export function OptimizationView({
         </div>
 
         {/* Right 2 Columns: Before vs After & Mode Shift Analysis */}
-        <div className="lg:col-span-2 rounded-md border border-light-border bg-white p-4 shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card flex flex-col justify-between">
+        <div className="card lg:col-span-2 p-4 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between border-b border-light-border dark:border-dark-border pb-3">
               <div>
@@ -638,8 +695,8 @@ export function OptimizationView({
       </div>
 
       {/* 3. Deep Tab Section: Diversion Allocations, Verifier Assertions, Decision Memory */}
-      <div className="overflow-hidden rounded-md border border-light-border bg-white shadow-sm dark:border-dark-border dark:bg-dark-card dark:shadow-dark-card">
-        <div className="flex flex-wrap items-center justify-between border-b border-light-border dark:border-dark-border px-4 py-2.5 bg-light-surface-subtle dark:bg-dark-surface">
+      <div className="card overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between border-b border-paper-line px-4 py-2.5 bg-paper-elevated">
           <div className="flex gap-2">
             <button
               type="button"
@@ -683,7 +740,7 @@ export function OptimizationView({
                   : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
               }`}
             >
-              What-If Sandbox (POST /whatif)
+              What-If Sandbox
             </button>
           </div>
 
@@ -698,7 +755,7 @@ export function OptimizationView({
           {activeTab === "allocations" && (
             <div className="space-y-3">
               {plan?.summary && (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-2.5 text-xs text-teal-900 dark:border-teal-900/60 dark:bg-teal-950/40 dark:text-teal-300">
+                <div className="rounded-xl border border-olive-600/25 bg-lime-soft/50 p-3 text-xs text-ink-primary">
                   <span className="font-bold">Solver Summary: </span>
                   {plan.summary}
                 </div>
@@ -866,7 +923,7 @@ export function OptimizationView({
               <div className="mt-6 pt-4 border-t border-light-border dark:border-dark-border space-y-2.5">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-light-text-secondary dark:text-dark-text-secondary">
-                    Decision Memory Audit Log (Loop L2)
+                    Decision Memory Audit Log
                   </h4>
                   <span className="font-mono text-[10px] text-google-blue">
                     {decisions.length} decisions recorded
@@ -927,7 +984,7 @@ export function OptimizationView({
           )}
 
           {activeTab === "whatif" && (
-            <WhatIfPlaceholderView
+            <WhatIfSandboxView
               entities={entities}
               activeEvent={activeEvent ?? null}
               activePlan={planResponse}

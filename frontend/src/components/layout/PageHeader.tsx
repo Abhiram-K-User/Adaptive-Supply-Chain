@@ -30,43 +30,29 @@ export const PAGE_META: Record<string, PageMeta> = {
     description:
       "The calibrated multigraph: gateways, inland container depots and assembly plants, with live capacity on each road and rail edge.",
   },
-  inventory: {
-    index: "03",
-    section: "Operations",
-    title: ["Stock on hand, ", "in days of cover", "."],
-    description:
-      "Warehouse and plant buffers by commodity, and how long each line keeps running if inbound freight stops today.",
-  },
   forecasting: {
-    index: "04",
+    index: "03",
     section: "Intelligence",
     title: ["Demand ahead, ", "line-stops avoided", "."],
     description:
-      "Measured port activity, live weather forecasts at every node, and time-to-line-stop from the current plan.",
-  },
-  suppliers: {
-    index: "05",
-    section: "Intelligence",
-    title: ["Gateways and ", "the vendors behind them", "."],
-    description:
-      "Container gateways with published throughput and measured IMF PortWatch vessel calls against their 90-day mean.",
+      "Measured port activity, 7-day conformal forecasts, live weather at every node, and time-to-line-stop from the current plan.",
   },
   risk: {
-    index: "06",
+    index: "04",
     section: "Intelligence",
     title: ["What is disrupted, ", "and how badly", "."],
     description:
       "GDACS, GDELT, IMD and PortWatch signals resolved to canonical corridor entities, with corroboration and severity for each event.",
   },
   optimization: {
-    index: "07",
+    index: "05",
     section: "Decision",
     title: ["One plan, ", "solved twice", "."],
     description:
       "OR-Tools and HiGHS solve the same flow problem. A plan passes only when their objectives agree within 1% and the L1 to L3 verifier signs off.",
   },
   analytics: {
-    index: "08",
+    index: "06",
     section: "Decision",
     title: ["Every decision, ", "on the record", "."],
     description:

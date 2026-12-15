@@ -49,6 +49,7 @@ from asci.policy.model import (
 )
 from asci.policy.train_mlp_controller import get_or_train_default_policy
 from asci.uskl.decision_store import DecisionTraceStore
+from asci.uskl.forecasting import sample_monte_carlo_scenarios
 from asci.uskl.neural_rag import CrossEncoderGrader, neural_rag_allowed
 from asci.uskl.timeseries_store import TimeSeriesStore
 from asci.uskl.vector_store import SemanticVectorStore
@@ -528,6 +529,7 @@ class StageCController:
         cfg: PipelineConfig,
         ctx: _StageCEpisodeContext,
         history: ControllerHistory,
+        rng: random.Random | None = None,
     ) -> PipelineState:
         t_step = time.perf_counter()
         event = ctx.event
@@ -538,38 +540,69 @@ class StageCController:
             else max(0.05, min(0.95, 0.5 * ctx.ts_mean_mult + 0.5 * severity_residual)),
             2,
         )
-        severe_mult = round(max(0.05, expected_mult * 0.45), 2)
-        rapid_mult = round(min(0.90, max(expected_mult + 0.25, 0.55)), 2)
-
         precedent_boost = min(0.15, 0.05 * len(ctx.precedents))
         evidence_conf = min(1.0, (event.confidence + ctx.best_rel) / 1.5 + precedent_boost)
-        p_expected = round(0.55 + 0.10 * evidence_conf, 2)
-        p_severe = round(max(0.15, 0.35 - 0.10 * evidence_conf), 2)
-        p_rapid = round(max(0.05, 1.0 - p_expected - p_severe), 2)
 
-        scenarios = [
-            Scenario(
-                scenario_id="SCENARIO_EXPECTED",
-                name="Most Likely (Calibrated Recovery)",
-                probability=p_expected,
-                capacity_multipliers={event.primary_entity_id: expected_mult},
-                duration_days=event.estimated_duration_days,
-            ),
-            Scenario(
-                scenario_id="SCENARIO_SEVERE",
-                name="Severe Cascade (Extended Disruption)",
-                probability=p_severe,
-                capacity_multipliers={event.primary_entity_id: severe_mult},
-                duration_days=min(14.0, round(event.estimated_duration_days * 1.75, 2)),
-            ),
-            Scenario(
-                scenario_id="SCENARIO_RAPID",
-                name="Rapid Clearance (Minor Event)",
-                probability=p_rapid,
-                capacity_multipliers={event.primary_entity_id: rapid_mult},
-                duration_days=max(1.0, round(event.estimated_duration_days * 0.5, 2)),
-            ),
-        ]
+        scenario_metrics: dict[str, Any] = {
+            "scenario_sampling_mode": cfg.scenario_sampling_mode,
+        }
+
+        if cfg.scenario_sampling_mode == "monte_carlo":
+            dist = self.timeseries_store.get_empirical_recovery_distribution(
+                event.primary_entity_id,
+                event.event_type.value,
+            )
+            eff_rng = rng or random.Random(cfg.random_seed)
+            scenarios = sample_monte_carlo_scenarios(
+                event=event,
+                expected_mult=expected_mult,
+                ts_curve=list(dist["curve"]),
+                empirical_episodes=list(dist["episodes"]),
+                residual_cv=float(dist["residual_cv"]),
+                evidence_conf=evidence_conf,
+                n_scenarios=cfg.scenario_count,
+                rng=eff_rng,
+            )
+            scenario_metrics.update(
+                {
+                    "scenario_count": len(scenarios),
+                    "recovery_source": dist["source"],
+                    "empirical_residual_cv": dist["residual_cv"],
+                }
+            )
+        else:
+            severe_mult = round(max(0.05, expected_mult * 0.45), 2)
+            rapid_mult = round(min(0.90, max(expected_mult + 0.25, 0.55)), 2)
+
+            p_expected = round(0.55 + 0.10 * evidence_conf, 2)
+            p_severe = round(max(0.15, 0.35 - 0.10 * evidence_conf), 2)
+            p_rapid = round(max(0.05, 1.0 - p_expected - p_severe), 2)
+
+            scenarios = [
+                Scenario(
+                    scenario_id="SCENARIO_EXPECTED",
+                    name="Most Likely (Calibrated Recovery)",
+                    probability=p_expected,
+                    capacity_multipliers={event.primary_entity_id: expected_mult},
+                    duration_days=event.estimated_duration_days,
+                ),
+                Scenario(
+                    scenario_id="SCENARIO_SEVERE",
+                    name="Severe Cascade (Extended Disruption)",
+                    probability=p_severe,
+                    capacity_multipliers={event.primary_entity_id: severe_mult},
+                    duration_days=min(14.0, round(event.estimated_duration_days * 1.75, 2)),
+                ),
+                Scenario(
+                    scenario_id="SCENARIO_RAPID",
+                    name="Rapid Clearance (Minor Event)",
+                    probability=p_rapid,
+                    capacity_multipliers={event.primary_entity_id: rapid_mult},
+                    duration_days=max(1.0, round(event.estimated_duration_days * 0.5, 2)),
+                ),
+            ]
+            scenario_metrics["scenario_count"] = len(scenarios)
+
         ctx.scenarios = scenarios
         cost = ACTION_COST_MAP[OperatorType.SCENARIOS]
         ctx.total_cost = round(ctx.total_cost + cost, 6)
@@ -591,7 +624,11 @@ class StageCController:
                     f"Event {event.event_id}, docs={len(ctx.retrieved_docs)}, "
                     f"precedents={len(ctx.precedents)}, rewrite={ctx.query_rewritten}"
                 ),
-                output_summary=f"Formulated {len(scenarios)} calibrated disruption scenarios",
+                output_summary=(
+                    f"Formulated {len(scenarios)} calibrated disruption scenarios "
+                    f"({cfg.scenario_sampling_mode})"
+                ),
+                metrics=scenario_metrics,
                 duration_ms=round((time.perf_counter() - t_step) * 1000.0, 2),
                 cost=cost,
                 seed=cfg.random_seed,
@@ -606,6 +643,7 @@ class StageCController:
         cfg: PipelineConfig,
         ctx: _StageCEpisodeContext,
         history: ControllerHistory,
+        rng: random.Random | None = None,
     ) -> tuple[PipelineState, bool]:
         """Dispatch single validated Stage C operator and return `(updated_state, will_rewrite)`."""
         if op == OperatorType.RETRIEVE_TEXT:
@@ -619,7 +657,7 @@ class StageCController:
         if op == OperatorType.RETRIEVE_DECISIONS:
             return self._step_retrieve_decisions(state, cfg, ctx, history), False
         if op == OperatorType.SCENARIOS:
-            return self._step_scenarios(state, cfg, ctx, history), False
+            return self._step_scenarios(state, cfg, ctx, history, rng=rng), False
         raise ValueError(f"Unsupported Stage C operator dispatch: {op.value}")
 
     def run(
@@ -670,7 +708,7 @@ class StageCController:
         history = ControllerHistory()
 
         def execute(op: OperatorType) -> tuple[PipelineState, bool]:
-            updated, rewrite = self._execute_operator(op, state, cfg, ctx, history)
+            updated, rewrite = self._execute_operator(op, state, cfg, ctx, history, rng=rng)
             if on_step is not None:
                 on_step(updated)
             return updated, rewrite

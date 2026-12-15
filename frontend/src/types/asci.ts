@@ -44,8 +44,34 @@ export interface HealthResponse {
   status: string;
   corridor: string;
   version: string;
-  network_scale: "v0_core" | "v1_corridor" | string;
+  network_scale: "v0_core" | "v1_corridor" | "v2_india" | string;
   persistence: "sqlite_file" | "in_memory" | string;
+  vector_backend?: string;
+  encoder_backend?: string;
+  grader_backend?: string;
+  nli_backend?: string;
+  fx_source?: string;
+  telemetry_mode?: string;
+  forecast_method?: string;
+  default_scenario_mode?: string;
+  policy_calibrated?: string;
+  propagation_tiers?: string;
+}
+
+export interface LiveTelemetrySummary {
+  network_scale: string;
+  build_usd_inr: number;
+  live_usd_inr: number;
+  fx_date: string;
+  fx_source: string;
+  fx_scale_factor: number;
+  diesel_surcharge_pct: number;
+  cost_multiplier: number;
+  weather_adjusted_edges: number;
+  traffic_adjusted_edges: number;
+  traffic_provider: string;
+  fx_fetched_at: string | null;
+  last_error: string | null;
 }
 
 export interface LLMStatusResponse {
@@ -112,6 +138,23 @@ export interface PortActivitySeriesPoint {
   calls: number;
 }
 
+export interface PortForecastPoint {
+  date: string;
+  predicted_calls: number;
+  lower_90: number;
+  upper_90: number;
+}
+
+export interface PortForecast {
+  entity_id: string;
+  method: string;
+  observation_count: number;
+  seasonal_period: number;
+  residual_std: number;
+  conformal_q90: number;
+  points: PortForecastPoint[];
+}
+
 export interface PortActivityRow {
   id: string;
   name: string;
@@ -125,6 +168,7 @@ export interface PortActivityRow {
   latest_calls: number | null;
   z_score: number | null;
   drop_ratio: number | null;
+  forecast?: PortForecast | null;
 }
 
 export interface PortActivityResponse {
@@ -154,6 +198,7 @@ export interface DataSourcesResponse {
   model_parameters: Record<string, ModelParameter>;
   derived_constants?: Record<string, number>;
   fx?: { usd_inr: number; date: string };
+  live_telemetry?: LiveTelemetrySummary;
   note?: string;
 }
 
@@ -234,6 +279,7 @@ export interface FeedsStatusResponse {
   last_mode: string;
   source_statuses: FeedSourceStatus[];
   weather_telemetry: WeatherTelemetryRow[];
+  live_telemetry?: LiveTelemetrySummary;
 }
 
 export interface ReplayIngestResponse {
@@ -263,7 +309,9 @@ export interface GeneratePlanPayload {
   cvar_alpha?: number;
   solver_type?: SolverType;
   controller_mode?: ControllerMode;
-  propagation_tier: 1 | 2;
+  propagation_tier: 1 | 2 | 3;
+  scenario_sampling_mode?: "discrete_3" | "monte_carlo";
+  scenario_count?: number;
   enable_llm: boolean;
   llm_provider?: LLMProvider | null;
 }
@@ -369,6 +417,10 @@ export interface ExecutiveBriefing {
   cited_ids: string[];
   rejected_citations: string[];
   citation_verified: boolean;
+  entailment_backend?: string;
+  claim_support_rate?: number;
+  rejected_claims?: string[];
+  entailment_verified?: boolean;
   fallback_reason?: string | null;
 }
 
@@ -389,6 +441,12 @@ export interface OperatorTraceEntry {
     sufficiency_before?: number;
     sufficiency_after?: number;
     trigger_rewrite?: boolean;
+    grader_backend?: string;
+    rewrite_backend?: string;
+    scenario_sampling_mode?: string;
+    scenario_count?: number;
+    recovery_source?: string;
+    empirical_residual_cv?: number;
   };
 }
 
@@ -483,7 +541,7 @@ export interface WhatIfRequest {
   capacity_multiplier: number;
   duration_days: number;
   risk_mode: "DETERMINISTIC" | "EXPECTED_COST" | "CVAR";
-  propagation_tier: 1 | 2;
+  propagation_tier: 1 | 2 | 3;
   baseline_plan_id?: string | null;
 }
 
@@ -533,20 +591,29 @@ export interface RealizedOutcomeResponse {
   updated_recovery_curve: number[];
 }
 
+export interface PlannerControlsState {
+  headline: string;
+  rawText: string;
+  trustTier: TrustTier;
+  affectedEntityIds: string[];
+  riskMode: RiskMode;
+  propagationTier: 1 | 2 | 3;
+  scenarioSamplingMode: "monte_carlo" | "discrete_3";
+  scenarioCount: number;
+  solverType: SolverType;
+  controllerMode: ControllerMode;
+  kHop: number;
+  lambdaBudget: number;
+  enableLlm: boolean;
+  llmProvider: LLMProvider;
+}
+
 export type ActiveWorkspaceTab =
   | "routes"
   | "overview"
   | "network"
-  | "inventory"
   | "forecasting"
-  | "suppliers"
   | "risk"
   | "optimization"
-  | "analytics"
-  // Legacy aliases for internal deep linking
-  | "command"
-  | "evidence"
-  | "trace"
-  | "whatif"
-  | "outcomes";
+  | "analytics";
 

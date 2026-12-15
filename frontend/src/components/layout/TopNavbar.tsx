@@ -19,9 +19,8 @@ interface TopNavbarProps {
   onOpenSearch: () => void;
   onOpenNotifications: () => void;
   onPollLive: () => void;
+  onRefreshTelemetry?: () => void;
   onRunOptimization: () => void;
-  autoPollEnabled: boolean;
-  onToggleAutoPoll: () => void;
   busy: boolean;
 }
 
@@ -29,9 +28,7 @@ const TABS: { id: ActiveWorkspaceTab; label: string }[] = [
   { id: "routes", label: "Routes" },
   { id: "overview", label: "Overview" },
   { id: "network", label: "Network" },
-  { id: "inventory", label: "Inventory" },
   { id: "forecasting", label: "Forecast" },
-  { id: "suppliers", label: "Suppliers" },
   { id: "risk", label: "Risk" },
   { id: "optimization", label: "Optimise" },
   { id: "analytics", label: "Records" },
@@ -49,9 +46,8 @@ export function TopNavbar({
   onOpenSearch,
   onOpenNotifications,
   onPollLive,
+  onRefreshTelemetry,
   onRunOptimization,
-  autoPollEnabled,
-  onToggleAutoPoll,
   busy,
 }: TopNavbarProps) {
   const provider = llmStatus?.configured ? llmStatus.active_provider : "deterministic";
@@ -59,6 +55,7 @@ export function TopNavbar({
     ? new Date(feedsStatus.last_polled_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
     : null;
   const online = health?.status ? health.status.toLowerCase() === "ok" || health.status.toLowerCase() === "healthy" : false;
+  const fxRate = feedsStatus?.live_telemetry?.live_usd_inr;
 
   return (
     <div className="sticky top-0 z-30 px-4 pt-3 sm:px-6">
@@ -156,31 +153,24 @@ export function TopNavbar({
                 ? `${nodeCount.toLocaleString()} nodes · ${edgeCount.toLocaleString()} links`
                 : "registry not loaded"}
             </span>
-            {health?.network_scale && <span>{health.network_scale}</span>}
+            {fxRate && <span>FX ₹{fxRate.toFixed(2)}</span>}
             <span>llm: {provider}</span>
             <span>{lastSync ? `last sync ${lastSync}` : "not synced yet"}</span>
           </div>
 
           <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onToggleAutoPoll}
-              className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[12px] text-ink-secondary transition hover:bg-paper-hover"
-              title="Poll live feeds in the background"
-            >
-              <span
-                className={`relative inline-block h-4 w-7 rounded-full transition ${
-                  autoPollEnabled ? "bg-olive-600" : "bg-paper-line"
-                }`}
+            {onRefreshTelemetry && (
+              <button
+                type="button"
+                onClick={onRefreshTelemetry}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded-full border border-paper-line bg-paper-card px-2.5 py-1 text-[11.5px] font-medium text-ink-secondary transition hover:bg-paper-hover disabled:opacity-50"
+                title="Refresh live ECB USD/INR exchange rate"
               >
-                <span
-                  className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-all ${
-                    autoPollEnabled ? "left-3.5" : "left-0.5"
-                  }`}
-                />
-              </span>
-              Auto-poll
-            </button>
+                <RefreshCw className="h-3 w-3 text-olive-600" />
+                Refresh FX
+              </button>
+            )}
             <button
               type="button"
               onClick={onPollLive}

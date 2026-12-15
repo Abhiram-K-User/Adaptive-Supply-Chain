@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { asciApi } from "./api/client";
-import { type PlannerControlsState } from "./components/EventWorkbench";
 import { TopNavbar } from "./components/layout/TopNavbar";
 import { PAGE_META, PageHeader } from "./components/layout/PageHeader";
 import { GlobalSearchModal } from "./components/layout/GlobalSearchModal";
@@ -8,9 +7,7 @@ import { NodeDetailDrawer } from "./components/layout/NodeDetailDrawer";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { OverviewPage } from "./pages/OverviewPage";
 import { NetworkView } from "./components/NetworkView";
-import { InventoryView } from "./components/InventoryView";
 import { ForecastingView } from "./components/ForecastingView";
-import { SuppliersView } from "./components/SuppliersView";
 import { RiskView } from "./components/RiskView";
 import { OptimizationView } from "./components/OptimizationView";
 import { AnalyticsView } from "./components/AnalyticsView";
@@ -25,6 +22,7 @@ import type {
   HealthResponse,
   LLMStatusResponse,
   NetworkEdgeSummary,
+  PlannerControlsState,
   PlanResponse,
   PortActivityResponse,
 } from "./types/asci";
@@ -36,7 +34,6 @@ export function App() {
   const [baseEdges, setBaseEdges] = useState<NetworkEdgeSummary[]>([]);
   const [events, setEvents] = useState<DisruptionEvent[]>([]);
   const [feedsStatus, setFeedsStatus] = useState<FeedsStatusResponse | null>(null);
-  const [autoPollEnabled, setAutoPollEnabled] = useState(false);
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [planResponse, setPlanResponse] = useState<PlanResponse | null>(null);
   const [portActivity, setPortActivity] = useState<PortActivityResponse | null>(null);
@@ -80,6 +77,8 @@ export function App() {
     affectedEntityIds: [],
     riskMode: "CVAR",
     propagationTier: 2,
+    scenarioSamplingMode: "monte_carlo",
+    scenarioCount: 15,
     solverType: "OR_TOOLS",
     controllerMode: "learned_mlp",
     kHop: 2,
@@ -128,6 +127,8 @@ export function App() {
           k_hop_neighborhood: cfg.kHop,
           risk_mode: cfg.riskMode,
           propagation_tier: cfg.propagationTier,
+          scenario_sampling_mode: cfg.scenarioSamplingMode,
+          scenario_count: cfg.scenarioCount,
           solver_type: cfg.solverType,
           controller_mode: cfg.controllerMode,
           enable_llm: cfg.enableLlm,
@@ -181,10 +182,6 @@ export function App() {
         // Measured data and provenance load in the background so the desk is usable immediately.
         void asciApi.getPortActivity().then((pa) => active && setPortActivity(pa)).catch(() => undefined);
         void asciApi.getDataSources().then((ds) => active && setDataSources(ds)).catch(() => undefined);
-
-        if (fs.poll_interval_seconds > 0) {
-          setAutoPollEnabled(true);
-        }
 
         if (evs.length > 0 && !selectedEventId) {
           const topEv = pickTopActiveEvent(evs);
@@ -249,15 +246,6 @@ export function App() {
       setBusy(false);
     }
   }, [pickTopActiveEvent, refreshEvents, runPlanForEvent]);
-
-  useEffect(() => {
-    if (!autoPollEnabled) return;
-    const ms = Math.max(15000, (feedsStatus?.poll_interval_seconds || 60) * 1000);
-    const id = window.setInterval(() => {
-      void handlePollLive();
-    }, ms);
-    return () => window.clearInterval(id);
-  }, [autoPollEnabled, feedsStatus?.poll_interval_seconds, handlePollLive]);
 
   const handleIngestAndPlan = async (overridePreset?: PlannerControlsState) => {
     const cfg = overridePreset ?? controls;
@@ -472,6 +460,30 @@ export function App() {
     [refreshEvents]
   );
 
+  const handleRefreshTelemetry = useCallback(async () => {
+    setBusy(true);
+    try {
+      const tele = await asciApi.refreshTelemetry();
+      const [h, src] = await Promise.all([
+        asciApi.getHealth(),
+        asciApi.getDataSources().catch(() => null),
+      ]);
+      setHealth(h);
+      if (src) setDataSources(src);
+      setStatusBanner({
+        message: `Live telemetry refreshed · ECB USD/INR = ₹${tele.live_usd_inr.toFixed(2)} (${tele.fx_date}) · factor ${tele.fx_scale_factor.toFixed(4)}x`,
+        kind: "ok",
+      });
+    } catch (err) {
+      setStatusBanner({
+        message: `Telemetry refresh error: ${err instanceof Error ? err.message : String(err)}`,
+        kind: "err",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   const runSelectedOrTopOptimization = useCallback(() => {
     const target =
       events.find((e) => e.event_id === selectedEventId) ??
@@ -485,23 +497,11 @@ export function App() {
     (e) => e.status === "NEW" || e.status === "UPDATED"
   ).length;
 
-  // Map legacy tabs to corresponding views
-  const normalizedTab =
-    activeTab === "command"
-      ? "overview"
-      : activeTab === "evidence" || activeTab === "trace"
-      ? "analytics"
-      : activeTab === "whatif"
-      ? "optimization"
-      : activeTab === "outcomes"
-      ? "forecasting"
-      : activeTab;
-
   return (
     <div className="min-h-screen w-full text-ink-primary">
       <div className="flex min-w-0 flex-col">
         <TopNavbar
-          activeTab={normalizedTab}
+          activeTab={activeTab}
           onSelectTab={setActiveTab}
           health={health}
           llmStatus={llmStatus}
@@ -512,15 +512,14 @@ export function App() {
           onOpenSearch={() => setSearchOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
           onPollLive={() => void handlePollLive()}
+          onRefreshTelemetry={() => void handleRefreshTelemetry()}
           onRunOptimization={runSelectedOrTopOptimization}
-          autoPollEnabled={autoPollEnabled}
-          onToggleAutoPoll={() => setAutoPollEnabled((prev) => !prev)}
           busy={busy}
         />
 
         <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-16 pt-8 sm:px-6">
-          <PageHeader tab={normalizedTab} />
-          {normalizedTab === "routes" && (
+          <PageHeader tab={activeTab} />
+          {activeTab === "routes" && (
             <RoutePlannerView
               entities={entities}
               feedsStatus={feedsStatus}
@@ -529,21 +528,15 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "overview" && (
+          {activeTab === "overview" && (
             <OverviewPage
               entities={entities}
               baseEdges={baseEdges}
               events={events}
               planResponse={planResponse}
-              feedsStatus={feedsStatus}
               portActivity={portActivity}
-              health={health}
-              llmStatus={llmStatus}
-              dataSources={dataSources}
-              controllerMode={controls.controllerMode}
               statusBanner={statusBanner}
               onOpenTab={setActiveTab}
-              onRunOptimization={runSelectedOrTopOptimization}
               onMitigateEvent={(eid, pid, sid) => void handleMitigateEvent(eid, pid, sid)}
               onSelectNode={setInspectedNodeId}
               busy={busy}
@@ -551,7 +544,7 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "network" && (
+          {activeTab === "network" && (
             <NetworkView
               entities={entities}
               baseEdges={baseEdges}
@@ -568,14 +561,7 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "inventory" && (
-            <InventoryView
-              entities={entities}
-              planResponse={planResponse}
-            />
-          )}
-
-          {normalizedTab === "forecasting" && (
+          {activeTab === "forecasting" && (
             <ForecastingView
               entities={entities}
               planResponse={planResponse}
@@ -584,16 +570,7 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "suppliers" && (
-            <SuppliersView
-              entities={entities}
-              feedsStatus={feedsStatus}
-              portActivity={portActivity}
-              events={events}
-            />
-          )}
-
-          {normalizedTab === "risk" && (
+          {activeTab === "risk" && (
             <RiskView
               events={events}
               feedsStatus={feedsStatus}
@@ -613,7 +590,7 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "optimization" && (
+          {activeTab === "optimization" && (
             <OptimizationView
               entities={entities}
               activeEvent={
@@ -633,7 +610,7 @@ export function App() {
             />
           )}
 
-          {normalizedTab === "analytics" && (
+          {activeTab === "analytics" && (
             <AnalyticsView
               entities={entities}
               planResponse={planResponse}

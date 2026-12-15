@@ -10,7 +10,7 @@ interface WhatIfRequest {
   capacity_multiplier: number;
   duration_days: number;
   risk_mode: "DETERMINISTIC" | "EXPECTED_COST" | "CVAR";
-  propagation_tier: 1 | 2;
+  propagation_tier: 1 | 2 | 3;
   baseline_plan_id?: string;
 }
 
@@ -26,7 +26,7 @@ interface WhatIfResponse {
 
 // ── Props ────────────────────────────────────────────────────────────────────
 
-interface WhatIfPlaceholderViewProps {
+interface WhatIfSandboxViewProps {
   entities: CanonicalEntity[];
   activeEvent: DisruptionEvent | null;
   activePlan: PlanResponse | null;
@@ -50,11 +50,11 @@ function VerdictIcon({ verdict }: { verdict: "PASS" | "FAIL" | "WARN" }) {
 
 // ── Main Component ───────────────────────────────────────────────────────────
 
-export function WhatIfPlaceholderView({
+export function WhatIfSandboxView({
   entities,
   activeEvent,
   activePlan,
-}: WhatIfPlaceholderViewProps) {
+}: WhatIfSandboxViewProps) {
   // Controls
   const [targetEntityId, setTargetEntityId] = useState(
     activeEvent?.primary_entity_id ?? entities.find((e) => e.entity_type === "PORT")?.id ?? ""
