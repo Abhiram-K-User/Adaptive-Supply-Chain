@@ -537,6 +537,10 @@ export function App() {
               planResponse={planResponse}
               feedsStatus={feedsStatus}
               portActivity={portActivity}
+              health={health}
+              llmStatus={llmStatus}
+              dataSources={dataSources}
+              controllerMode={controls.controllerMode}
               statusBanner={statusBanner}
               onOpenTab={setActiveTab}
               onRunOptimization={runSelectedOrTopOptimization}

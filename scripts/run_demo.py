@@ -2,7 +2,7 @@
 One-command demo launcher for the ASCI Control Tower & Multi-Provider LLM UI.
 
 Usage:
-    PYTHONPATH=src python scripts/run_demo.py --scale v1_corridor --preload --open
+    PYTHONPATH=src python scripts/run_demo.py --scale v2_india --preload --open
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ def main() -> int:
     )
     parser.add_argument(
         "--scale",
-        choices=["v0_core", "v1_corridor"],
-        default=os.environ.get("ASCI_NETWORK_SCALE", "v1_corridor"),
-        help="Corridor network scale to serve (default: v1_corridor).",
+        choices=["v0_core", "v1_corridor", "v2_india"],
+        default=os.environ.get("ASCI_NETWORK_SCALE", "v2_india"),
+        help="Corridor network scale to serve (default: v2_india).",
     )
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1).")
     parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000).")

@@ -103,8 +103,8 @@ class GDACSAdapter:
         root = ET.fromstring(xml_text)
         features: list[dict[str, Any]] = []
         for item in root.iter("item"):
-            def g(tag: str) -> str:
-                el = item.find(tag, ns)
+            def g(tag: str, _item: ET.Element = item) -> str:
+                el = _item.find(tag, ns)
                 return (el.text or "").strip() if el is not None and el.text else ""
 
             event_type = g("gdacs:eventtype").upper()

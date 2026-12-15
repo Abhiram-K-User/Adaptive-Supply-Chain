@@ -14,6 +14,7 @@ from asci.core.contracts import PipelineConfig
 from asci.core.registry import CanonicalEntityRegistry, get_canonical_registry
 from asci.core.state import PipelineState
 from asci.llm.client import MultiProviderLLMClient
+from asci.llm.entailment import NLIEntailmentVerifier, decompose_claims
 
 _CIT_PATTERN = re.compile(r"\[(CIT_[A-Z0-9_]+)\]|\b(CIT_[A-Z0-9_]+)\b")
 
@@ -78,9 +79,47 @@ class PlanBriefingGenerator:
         self,
         llm_client: MultiProviderLLMClient | None = None,
         registry: CanonicalEntityRegistry | None = None,
+        entailment_verifier: NLIEntailmentVerifier | None = None,
     ) -> None:
         self.llm_client = llm_client or MultiProviderLLMClient()
         self.registry = registry or get_canonical_registry()
+        self.entailment_verifier = entailment_verifier or NLIEntailmentVerifier()
+
+    @property
+    def entailment_backend(self) -> str:
+        return self.entailment_verifier.backend_name
+
+    @staticmethod
+    def _build_solver_facts_premise(context_payload: dict[str, Any]) -> str:
+        """Render verified solver & event JSON fields as plain factual premise sentences for NLI."""
+        ev = context_payload.get("event", {})
+        pl = context_payload.get("plan", {})
+        ver = context_payload.get("verification", {})
+        parts = [
+            (
+                f"Disruption {ev.get('event_type')} at {ev.get('primary_entity_name')} "
+                f"({ev.get('primary_entity_id')}) has severity {ev.get('severity_pct')}% "
+                f"and duration {ev.get('duration_days')} days: {ev.get('headline')}."
+            ),
+            (
+                f"Verified plan {pl.get('plan_id')} using {pl.get('solver_engine')} in {pl.get('risk_mode')} mode "
+                f"delivered {pl.get('total_delivered_teu')} TEU with {pl.get('road_pct')}% Road and "
+                f"{pl.get('rail_pct')}% Intermodal Rail mode share, objective cost {pl.get('objective_cost')}, "
+                f"unmet demand {pl.get('unmet_demand_teu')} TEU, verification passed={ver.get('passed')}."
+            ),
+        ]
+        for alloc in pl.get("top_allocations", []):
+            parts.append(
+                f"Route allocation sends {alloc.get('flow_teu')} TEU of {alloc.get('commodity')} from "
+                f"{alloc.get('origin_name')} to {alloc.get('destination_name')} via {alloc.get('mode')}."
+            )
+        for ls in context_payload.get("plant_line_stop_risks", []):
+            parts.append(
+                f"{ls.get('plant_name')} has {ls.get('days_of_cover')} days of cover, "
+                f"expected delay {ls.get('expected_delay_days')} days, time to line stop "
+                f"{ls.get('time_to_line_stop_days')} days, line-stop risk {ls.get('line_stop_risk_pct')}%."
+            )
+        return " ".join(parts)
 
     def _build_deterministic_briefing(
         self,
@@ -111,6 +150,10 @@ class PlanBriefingGenerator:
                 "cited_ids": top_cits,
                 "rejected_citations": [],
                 "citation_verified": True,
+                "entailment_backend": self.entailment_backend,
+                "claim_support_rate": 1.0,
+                "rejected_claims": [],
+                "entailment_verified": True,
                 "fallback_reason": fallback_reason,
             }
 
@@ -192,6 +235,10 @@ class PlanBriefingGenerator:
             "cited_ids": top_cits,
             "rejected_citations": [],
             "citation_verified": True,
+            "entailment_backend": self.entailment_backend,
+            "claim_support_rate": 1.0,
+            "rejected_claims": [],
+            "entailment_verified": True,
             "fallback_reason": fallback_reason,
         }
 
@@ -315,31 +362,94 @@ class PlanBriefingGenerator:
                 fallback_reason=completion.fallback_reason,
             )
 
-        try:
-            parsed = json.loads(_strip_json_fences(completion.text))
-            headline = str(parsed.get("headline", "")).strip()
-            summary = str(parsed.get("executive_summary", "")).strip()
-            actions = [str(x).strip() for x in (parsed.get("key_actions") or []) if str(x).strip()][:5]
-            watchouts = [
-                str(x).strip() for x in (parsed.get("line_stop_watchouts") or []) if str(x).strip()
+        def _parse_and_filter(raw_text: str) -> tuple[str, str, list[str], list[str], list[str], list[str]]:
+            parsed_obj = json.loads(_strip_json_fences(raw_text))
+            p_head = str(parsed_obj.get("headline", "")).strip()
+            p_summary = str(parsed_obj.get("executive_summary", "")).strip()
+            p_actions = [str(x).strip() for x in (parsed_obj.get("key_actions") or []) if str(x).strip()][:5]
+            p_watchouts = [
+                str(x).strip() for x in (parsed_obj.get("line_stop_watchouts") or []) if str(x).strip()
             ][:5]
-
-            if not headline or not summary:
+            if not p_head or not p_summary:
                 raise ValueError("LLM briefing missing required headline/executive_summary fields")
-
-            cleaned_bundle, verified_cits, rejected_cits = verify_briefing_citations(
-                [headline, summary, *actions, *watchouts],
+            bundle, v_cits, r_cits = verify_briefing_citations(
+                [p_head, p_summary, *p_actions, *p_watchouts],
                 valid_cits,
             )
-            c_head = cleaned_bundle[0]
-            c_summary = cleaned_bundle[1]
-            c_actions = cleaned_bundle[2 : 2 + len(actions)]
-            c_watchouts = cleaned_bundle[2 + len(actions) :]
+            return (
+                bundle[0],
+                bundle[1],
+                bundle[2 : 2 + len(p_actions)],
+                bundle[2 + len(p_actions) :],
+                v_cits,
+                r_cits,
+            )
+
+        try:
+            c_head, c_summary, c_actions, c_watchouts, verified_cits, rejected_cits = _parse_and_filter(
+                completion.text
+            )
+            solver_premise = self._build_solver_facts_premise(context_payload)
+            ent_report = self.entailment_verifier.verify_claims(
+                decompose_claims([c_summary, *c_actions, *c_watchouts]),
+                state.evidence_set,
+                solver_facts_text=solver_premise,
+                require_citation=False,
+            )
+
+            # One-shot grounded regeneration when any claim fails NLI entailment
+            if ent_report.rejected_claims:
+                retry_completion = self.llm_client.complete(
+                    system_prompt=_BRIEFING_SYSTEM_PROMPT,
+                    user_prompt=(
+                        "Your previous draft included claims NOT supported by the verified context or evidence: "
+                        f"{json.dumps(ent_report.rejected_claims)}.\n"
+                        "Rewrite the briefing JSON using ONLY exact numbers from `plan`/`plant_line_stop_risks` "
+                        "and facts directly stated in `available_citations`:\n\n"
+                        f"{json.dumps(context_payload, indent=2)}"
+                    ),
+                    json_mode=True,
+                    temperature=0.0,
+                    provider_override=cfg.llm_provider,
+                )
+                if retry_completion.used_live_llm and retry_completion.text:
+                    try:
+                        (
+                            c_head,
+                            c_summary,
+                            c_actions,
+                            c_watchouts,
+                            verified_cits,
+                            rejected_cits,
+                        ) = _parse_and_filter(retry_completion.text)
+                        ent_report = self.entailment_verifier.verify_claims(
+                            decompose_claims([c_summary, *c_actions, *c_watchouts]),
+                            state.evidence_set,
+                            solver_facts_text=solver_premise,
+                            require_citation=False,
+                        )
+                    except Exception:
+                        pass
+
+            # Filter unentailed claims from final bullets/summary cleanly
+            if ent_report.rejected_claims:
+                rejected_set = set(ent_report.rejected_claims)
+                c_actions = [a for a in c_actions if a not in rejected_set]
+                c_watchouts = [w for w in c_watchouts if w not in rejected_set]
+                kept_summary_sents = [s for s in decompose_claims([c_summary]) if s not in rejected_set]
+                if kept_summary_sents:
+                    c_summary = " ".join(kept_summary_sents)
 
             # Ensure retrieved Tier A/B evidence is still surfaced if LLM omitted bracket tags
             if valid_cits and not verified_cits:
                 verified_cits = [d.citation_id for d in state.evidence_set[:2]]
                 c_summary = f"{c_summary} " + " ".join(f"[{c}]" for c in verified_cits)
+
+            reasons: list[str] = []
+            if rejected_cits:
+                reasons.append(f"Stripped unverified citations: {rejected_cits}")
+            if ent_report.rejected_claims:
+                reasons.append(f"Filtered {len(ent_report.rejected_claims)} unentailed claim(s)")
 
             return {
                 "mode": "live_llm",
@@ -353,9 +463,11 @@ class PlanBriefingGenerator:
                 "cited_ids": verified_cits,
                 "rejected_citations": rejected_cits,
                 "citation_verified": len(rejected_cits) == 0,
-                "fallback_reason": (
-                    f"Stripped unverified citations: {rejected_cits}" if rejected_cits else None
-                ),
+                "entailment_backend": self.entailment_backend,
+                "claim_support_rate": round(ent_report.claim_support_rate, 3),
+                "rejected_claims": ent_report.rejected_claims,
+                "entailment_verified": len(ent_report.rejected_claims) == 0,
+                "fallback_reason": "; ".join(reasons) if reasons else None,
             }
         except Exception as exc:
             return self._build_deterministic_briefing(

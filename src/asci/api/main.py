@@ -43,6 +43,7 @@ from asci.ingestion import (
     IMDWeatherAdapter,
     PortWatchAnomalyDetector,
 )
+from asci.ingestion.live_telemetry import LiveCorridorTelemetry
 from asci.llm import (
     LLMExtractorBackend,
     MultiProviderLLMClient,
@@ -251,10 +252,19 @@ def create_app(
     event_store = SQLiteEventStore(db_path=event_db, registry=registry)
     decision_store = DecisionTraceStore(db_path=decision_db, jsonl_trace_path=trace_jsonl)
     graph_store = CorridorGraphStore.load_from_json(registry=registry, network_scale=resolved_scale)
+    vector_persist_dir = (
+        base_dir / f"vector_index_{resolved_scale}"
+        if (data_dir is not None and str(data_dir).strip())
+        else None
+    )
     # The bundled playbook corpus is authored benchmark material for the South India graphs. The
     # national network starts with no evidence and indexes only real ingested reports and
     # operator-approved decisions.
-    vector_store = SemanticVectorStore(registry=registry, load_default_corpus=resolved_scale != "v2_india")
+    vector_store = SemanticVectorStore(
+        registry=registry,
+        load_default_corpus=resolved_scale != "v2_india",
+        persist_dir=vector_persist_dir,
+    )
     timeseries_store = TimeSeriesStore(db_path=ts_db, registry=registry)
 
     stage_a = StageAEventPerception(registry=registry)
@@ -264,6 +274,7 @@ def create_app(
         timeseries_store=timeseries_store,
         registry=registry,
         decision_store=decision_store,
+        llm_client=active_llm_client,
     )
     stage_d = StageDOptimiserAndVerifier(
         registry=registry,
@@ -284,6 +295,11 @@ def create_app(
         stage_e=stage_e,
     )
 
+    live_telemetry = LiveCorridorTelemetry(network_scale=resolved_scale)
+    if resolved_scale == "v2_india":
+        live_telemetry.refresh_fx()
+        live_telemetry.apply_to_graph_store(graph_store, enable_traffic=False)
+
     state_cache: dict[str, PipelineState] = {}
     feed_status_cache: dict[str, Any] = {
         "live_feeds_enabled": os.environ.get("ASCI_LIVE_FEEDS_ENABLED", "true").strip().lower()
@@ -295,6 +311,7 @@ def create_app(
         "last_mode": "unpolled",
         "source_statuses": [],
         "weather_telemetry": [],
+        "live_telemetry": live_telemetry.summary(),
     }
     repo_root = Path(__file__).resolve().parents[3]
     react_dist_dir = repo_root / "frontend" / "dist"
@@ -335,6 +352,12 @@ def create_app(
             "version": "3.0.0" if resolved_scale == "v2_india" else "2.0.0",
             "network_scale": resolved_scale,
             "persistence": "sqlite_file" if data_dir else "in_memory",
+            "vector_backend": vector_store.backend_name,
+            "encoder_backend": vector_store.encoder_backend,
+            "grader_backend": stage_c.grader_backend,
+            "nli_backend": stage_e.briefing_generator.entailment_backend,
+            "fx_source": live_telemetry.fx_source,
+            "telemetry_mode": live_telemetry.mode,
         }
 
     @api.get("/registry", tags=["Registry"])
@@ -550,6 +573,13 @@ def create_app(
         feed_status_cache["source_statuses"] = source_statuses
         if weather_adapter.last_telemetry:
             feed_status_cache["weather_telemetry"] = weather_adapter.last_telemetry
+        if not use_fallback:
+            live_telemetry.refresh_fx()
+        live_telemetry.apply_to_graph_store(
+            graph_store,
+            weather_telemetry=feed_status_cache.get("weather_telemetry"),
+        )
+        feed_status_cache["live_telemetry"] = live_telemetry.summary()
 
         return ReplayIngestResponse(
             signals_collected=len(all_signals),
@@ -643,8 +673,17 @@ def create_app(
         d = _osrm_cache["dist"][order.index(a)][order.index(b)]
         if not d:
             return None
-        return {"mode": "ROAD", "distance_km": round(d, 1), "transit_time_hrs": round(d / 37.5, 2),
-                "base_cost_per_teu": round(d * _osrm_cache["road_usd_km"], 2), "direct_osrm": True}
+        w_map = {str(w["entity_id"]): w for w in feed_status_cache.get("weather_telemetry", []) if w.get("entity_id")}
+        spd_factor, _, w_cost_factor = live_telemetry.weather_edge_factors(
+            "ROAD", w_map.get(a), w_map.get(b)
+        )
+        return {
+            "mode": "ROAD",
+            "distance_km": round(d, 1),
+            "transit_time_hrs": round((d / 37.5) / max(0.20, spd_factor), 2),
+            "base_cost_per_teu": round(d * _osrm_cache["road_usd_km"] * live_telemetry.cost_multiplier * w_cost_factor, 2),
+            "direct_osrm": True,
+        }
 
     def _resolve_place(raw: str):
         raw = (raw or "").strip()
@@ -818,7 +857,19 @@ def create_app(
             "model_parameters": data.get("model_parameters", {}),
             "derived_constants": data.get("derived_constants", {}),
             "fx": data.get("fx"),
+            "live_telemetry": live_telemetry.summary(),
         }
+
+    @api.post("/telemetry/refresh", tags=["Network"])
+    def refresh_live_telemetry() -> dict[str, Any]:
+        """Refresh live ECB USD/INR FX, weather-coupled speed/cost factors, and optional traffic flow."""
+        live_telemetry.refresh_fx(force=True)
+        summary = live_telemetry.apply_to_graph_store(
+            graph_store,
+            weather_telemetry=feed_status_cache.get("weather_telemetry"),
+        )
+        feed_status_cache["live_telemetry"] = summary
+        return summary
 
     @api.post("/ingest/replay", response_model=ReplayIngestResponse, tags=["Events"])
     def replay_ingestion_feeds(use_fallback: bool = True) -> ReplayIngestResponse:

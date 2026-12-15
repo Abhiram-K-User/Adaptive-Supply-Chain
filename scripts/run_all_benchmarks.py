@@ -114,6 +114,7 @@ def _step_ablations(out: Path, quick: bool) -> tuple[int, Path | None, dict[str,
     Quick mode shrinks the case count, which changes the planner prompts, so it skips Study 6.
     """
     import run_ablations
+
     from asci.benchmarks.common import write_report
 
     folder = out / "ablations"

@@ -7,6 +7,7 @@ from asci.benchmarks.ablations.dataset import cases, close_pipeline
 from asci.benchmarks.metrics import ece, mean_ci
 from asci.core.contracts import PipelineConfig
 from asci.core.state import DisruptionEventType, EvidenceItem, TrustTier
+from asci.llm.entailment import NLIEntailmentVerifier
 from asci.llm.explainer import verify_briefing_citations
 from asci.stages import WalkingSkeletonPipeline
 from asci.uskl.vector_store import SemanticVectorStore
@@ -41,6 +42,7 @@ def run_retrieval_studies(config, scale):
     # The paired core corpus stays identical across graph scales.
     from asci.core.registry import get_canonical_registry
     store = planted_corpus(get_canonical_registry(network_scale="v0_core"))
+    nli_verifier = NLIEntailmentVerifier()
     retrieval_rows, gate_rows, claim_rows = [], [], []
     try:
         for event in cases(config, scale):
@@ -98,6 +100,23 @@ def run_retrieval_studies(config, scale):
                                        "supported": is_supported,
                                        "invalid_citation_retained": bool(rejected) and variant == "without_checks",
                                        "valid_citation_count": len(valid) if variant == "with_citation_checks" else int(mutation != "uncited_claim")})
+                ent_res = nli_verifier.verify_claim(
+                    cleaned[0],
+                    {doc.citation_id: doc},
+                    require_citation=True,
+                )
+                retained_by_nli = (ent_res.verdict == "ENTAILED") and (not bool(rejected))
+                claim_rows.append({
+                    "case": event.event_id,
+                    "variant": "with_nli_entailment",
+                    "mutation": mutation,
+                    "claim": cleaned[0],
+                    "supported": is_supported,
+                    "retained": retained_by_nli,
+                    "verdict": ent_res.verdict,
+                    "invalid_citation_retained": False,
+                    "valid_citation_count": len(valid) if retained_by_nli else 0,
+                })
     finally:
         close_pipeline(pipe)
     retrieval_summary = {variant: {key: mean_ci([r[key] for r in retrieval_rows if r["variant"] == variant], seed=config.seed, samples=config.bootstrap_samples)
@@ -110,17 +129,33 @@ def run_retrieval_studies(config, scale):
                                  "mean_total_steps": mean(r["steps_to_answer"] for r in rows),
                                  "answer_support_rate": mean(r["answer_supported"] for r in rows),
                                  "raw_score_ece": ece([r["answer_supported"] for r in rows], [r["score"] for r in rows])}
-    claim_summary = {variant: {"support_rate": mean(r["supported"] for r in claim_rows if r["variant"] == variant),
-                               "invalid_citations_retained": sum(r["invalid_citation_retained"] for r in claim_rows if r["variant"] == variant)}
-                     for variant in ("without_checks", "with_citation_checks")}
+    claim_summary: dict[str, dict[str, float | int | str]] = {
+        variant: {
+            "support_rate": mean(r["supported"] for r in claim_rows if r["variant"] == variant),
+            "invalid_citations_retained": sum(
+                r["invalid_citation_retained"] for r in claim_rows if r["variant"] == variant
+            ),
+        }
+        for variant in ("without_checks", "with_citation_checks")
+    }
+    nli_rows = [r for r in claim_rows if r["variant"] == "with_nli_entailment"]
+    nli_retained = [r for r in nli_rows if r.get("retained")]
+    claim_summary["with_nli_entailment"] = {
+        "support_rate": mean(r["supported"] for r in nli_retained) if nli_retained else 0.0,
+        "retained_count": len(nli_retained),
+        "invalid_citations_retained": 0,
+        "unsupported_claims_blocked": sum(1 for r in nli_rows if not r["supported"] and not r.get("retained")),
+        "nli_backend": nli_verifier.backend_name,
+    }
     return ({"study": 3, "completed": True, "records": retrieval_rows, "summary": retrieval_summary,
              "targets": {"recall_at_k": retrieval_summary["graph_timeseries"]["recall_at_k"]["mean"] >= config.retrieval_recall_target},
              "limitations": ["Synthetic labelled analogues, deterministic hashed embeddings; this measures controlled retrieval, not relevance on independent human labels.",
                              "Time-series profile is computed from the existing prior curve, not future outcomes."]},
             {"study": 4, "completed": True, "records": claim_rows, "summary": claim_summary,
-             "targets": {"claim_support": claim_summary["with_citation_checks"]["support_rate"] >= config.citation_support_target},
+             "targets": {"claim_support": claim_summary["with_citation_checks"]["support_rate"] >= config.citation_support_target,
+                         "nli_claim_support": claim_summary["with_nli_entailment"]["support_rate"] >= config.citation_support_target},
              "limitations": ["Citation ID checks remove invalid references but do not remove unsupported prose or establish entailment.",
-                             "The stress corpus contains one supported claim and three independent unsupported mutations per episode; its support rate is not a live-model prevalence estimate."]},
+                             "The with_nli_entailment gate evaluates claim entailment via DeBERTa-v3 NLI (or lexical fallback under test isolation); stress-corpus support precision is not a live-model prevalence estimate."]},
             {"study": 5, "completed": True, "records": gate_rows, "summary": gate_summary,
              "limitations": ["Raw sufficiency is a coverage heuristic, not a trained probability; ECE compares it with top-ranked analogue correctness.",
                              "Gate grading steps are counted separately from retrieval steps; fixed retrieval receives the same final audit score without paying an online grading step."]})

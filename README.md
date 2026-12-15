@@ -1,6 +1,6 @@
 # Adaptive Supply Chain Intelligence Platform (ASCI)
-## Integrated Agentic-RAG & Mathematical Optimization Control Tower (v2.0)
-### South India Port-Hinterland Automotive Corridor
+## Integrated Agentic-RAG & Mathematical Optimization Control Tower (v2.0 / v3.0 National)
+### India Port-Hinterland Automotive Logistics Network
 
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/downloads/)
 [![Pydantic v2](https://img.shields.io/badge/pydantic-v2.10+-green.svg)](https://docs.pydantic.dev/)
@@ -9,7 +9,7 @@
 [![SciPy HiGHS](https://img.shields.io/badge/SciPy-HiGHS%20Dual--Solver-8CAAE6.svg)](https://scipy.org)
 [![React 18](https://img.shields.io/badge/frontend-React%2018%20%2B%20Vite%20%2B%20Tailwind-61DAFB.svg)](https://react.dev/)
 
-The **Adaptive Supply Chain Intelligence Platform (ASCI)** converts multimodal disruption signals (cyclones, port strikes, highway flooding, customs bottlenecks) into mathematically verified, evidence-cited mitigation plans for Just-In-Time (JIT) automotive supply chains across South India.
+The **Adaptive Supply Chain Intelligence Platform (ASCI)** converts live multimodal disruption signals (GDACS cyclones/floods, GDELT/Indian RSS news, Open-Meteo node weather, IMF PortWatch AIS vessel drops) into mathematically verified, citation-grounded mitigation plans across India's national automotive logistics network (`v2_india`: `46` entities, `173` links) and South India benchmark corridors (`v0_core` / `v1_corridor`).
 
 ---
 
@@ -77,25 +77,50 @@ Adaptive-Supply-Chain/
 
 ---
 
-## 3. Quick Start
+## 3. Hardware Requirements, Dependencies & Quick Start
 
-### 3.1. Prerequisites
-- Python 3.11+
-- Node.js 18+ & npm
+### 3.1. Hardware & System Requirements
 
-### 3.2. Install Backend & Frontend
+| Tier | CPU / GPU | RAM | Disk Space | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| **Minimum (CPU)** | 4-core x64 CPU | 8 GB RAM | ~1.5 GB free | Runs full OR-Tools/HiGHS LP, FAISS CPU, and HuggingFace models on CPU |
+| **Recommended (GPU)** | 8-core CPU + NVIDIA GPU (`>= 4 GB VRAM`, CUDA 12.1) | 16 GB RAM | ~3 GB free | Accelerates `BAAI/bge-small-en-v1.5` & Cross-Encoder inference automatically when `torch.cuda.is_available()` |
+
+* **Software**: Python `3.11+`, Node.js `18+` & npm, Git (plus Docker Desktop optional for containerized Gate G5 builds).
+* **Cached Model Weights (first run)**: ~790 MB downloaded once to `~/.cache/huggingface/hub/` (`BAAI/bge-small-en-v1.5` ~130 MB + `cross-encoder/ms-marco-MiniLM-L-6-v2` ~90 MB + `cross-encoder/nli-deberta-v3-small` ~568 MB). Set `ASCI_OFFLINE=1` to force zero-download deterministic fallback mode.
+
+### 3.2. Installation Steps
 
 ```bash
-# 1. Python virtual environment & dependencies
+# 1. Create & activate Python virtual environment
 python -m venv .venv
-# Activate virtualenv (.venv\Scripts\activate on Windows, source .venv/bin/activate on Linux/Mac)
+# Windows PowerShell:
+.venv\Scripts\Activate.ps1
+# Linux / macOS:
+# source .venv/bin/activate
+
+# 2. Install core backend & OR-Tools/HiGHS optimization dependencies
 pip install -e .
 
-# 2. Environment configuration
-cp .env.example .env
-# (Optional) Add your GROQ_API_KEY in .env for fast free LLM inference
+# 3. Install Neural Semantic RAG & FAISS stack (bi-encoder, cross-encoder, FAISS, fuzzy matching)
+pip install faiss-cpu sentence-transformers rapidfuzz
+# Optional NVIDIA CUDA PyTorch wheel (if torch CPU-only was installed and you have an NVIDIA GPU):
+# pip install --upgrade torch --index-url https://download.pytorch.org/whl/cu121
 
-# 3. Build frontend bundle
+# 4. Environment configuration
+cp .env.example .env
+# Edit .env and set:
+#   ASCI_NETWORK_SCALE=v2_india
+#   GROQ_API_KEY=<your-groq-key>          # or GEMINI_API_KEY / OPENAI_API_KEY
+# Optional overrides:
+#   ASCI_VECTOR_ENCODER=auto              # auto | neural | hashed
+#   ASCI_NEURAL_GRADER=1                  # 1 = ms-marco Cross-Encoder, 0 = heuristic
+#   ASCI_NLI_ENABLED=1                    # 1 = DeBERTa-v3 claim-level NLI gate, 0 = lexical fallback
+#   TOMTOM_API_KEY=                       # (Optional) TomTom Traffic Flow v4 live congestion key
+#   ASCI_DIESEL_SURCHARGE_PCT=0.0         # (Optional) freight fuel surcharge percentage [-20..50]
+#   ASCI_OFFLINE=0                        # 1 disables HuggingFace model loading completely
+
+# 5. Build React + TypeScript frontend bundle
 cd frontend
 npm install
 npm run build
@@ -104,13 +129,20 @@ cd ..
 
 ### 3.3. Run the Control Tower
 
+```powershell
+# PowerShell (serves REST API, persisted vector/SQLite stores, and built React UI on port 8000)
+$env:PYTHONPATH = "src"
+python scripts/run_demo.py --scale v2_india --data-dir ./local_data
+```
+
 ```bash
-# Start FastAPI server (serves both REST API and React UI on port 8000)
+# Cross-platform ASGI server option
 python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
 - **Operational Control Tower UI**: [http://127.0.0.1:8000/](http://127.0.0.1:8000/)
 - **Interactive Swagger API Documentation**: [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
+- **Live Neural/LLM Readiness Check**: [http://127.0.0.1:8000/health](http://127.0.0.1:8000/health) and [http://127.0.0.1:8000/llm/status](http://127.0.0.1:8000/llm/status)
 
 For UI development with instantaneous Hot Module Reloading (HMR):
 ```bash
@@ -124,11 +156,11 @@ npm run dev
 ## 4. Key Architectural Highlights
 
 ### 4.1. 5-Stage Agentic Pipeline
-1. **Stage A (Perception)**: Multimodal ingestion (GDACS, GDELT, IMD Weather, IMF PortWatch) with `<UNTRUSTED_DOCUMENT>` prompt injection boundaries.
+1. **Stage A (Perception)**: Multimodal ingestion (GDACS, GDELT/RSS, Open-Meteo Weather, IMF PortWatch) + live market/corridor telemetry (ECB Frankfurter USD/INR FX, weather-coupled road speeds, optional TomTom traffic) with `<UNTRUSTED_DOCUMENT>` prompt injection boundaries.
 2. **Stage B (Corridor Risk)**: Tier-1 BFS & Tier-2 BPR dynamic congestion propagation with Time-to-Line-Stop (TTLS) plant forecasts.
-3. **Stage C (RAG Controller)**: Context-bounded vector retrieval (9 SOP playbooks) + time-series recovery curves.
-4. **Stage D (Dual-Solver LP Optimizer)**: Multi-commodity flow allocation via **Google OR-Tools GLOP** primary LP solver independently verified by **SciPy HiGHS** dual-solver ($< 0.1\%$ gap).
-5. **Stage E (Control Tower)**: Cytoscape network graph, Leaflet geospatial visualization, and citation-verified RAG executive briefing.
+3. **Stage C (Neural Agentic RAG Controller)**: Persistent FAISS vector store (`BAAI/bge-small-en-v1.5`), Cross-Encoder evidence grading (`ms-marco-MiniLM-L-6-v2`), Groq prompt-isolated query reformulation (`REWRITE_QUERY`), time-series recovery curves, and PyTorch `MaskedMLPPolicy`.
+4. **Stage D (Dual-Solver LP Optimizer)**: Multi-commodity flow allocation via **Google OR-Tools GLOP** primary LP solver independently verified by **SciPy HiGHS** dual-solver ($< 0.1\%$ gap) + L1–L3 verifiers.
+5. **Stage E (Control Tower)**: Route finder, Cytoscape network graph, Leaflet geospatial visualization, and citation- + NLI-entailment-verified (`nli-deberta-v3-small`) Groq executive briefing.
 
 ### 4.2. Dual-Theme Enterprise UI
 - **Primary Dark Reference**: High-contrast black and charcoal layered dashboard with glowing SVG trajectory sparklines, capsule metric pills, and ambient depth.

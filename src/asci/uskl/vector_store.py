@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
 from datetime import UTC, datetime
@@ -25,6 +26,9 @@ from asci.core.state import (
     MitigationPlan,
     TrustTier,
 )
+from asci.uskl.neural_rag import SentenceTransformerEncoder, neural_rag_allowed
+
+logger = logging.getLogger(__name__)
 
 try:
     import faiss  # type: ignore
@@ -139,10 +143,21 @@ class HashedDenseEncoder:
 _DELIM_TAG_RE = re.compile(r"</?\s*UNTRUSTED_DOCUMENT\s*>", flags=re.IGNORECASE)
 
 
+def resolve_default_encoder(encoder_mode: str | None = None) -> EmbeddingBackend:
+    """Resolve neural SentenceTransformer encoder when enabled, else deterministic HashedDenseEncoder."""
+    if neural_rag_allowed(encoder_mode):
+        try:
+            return SentenceTransformerEncoder()
+        except Exception as exc:
+            logger.warning("Falling back to HashedDenseEncoder (neural encoder init failed): %s", exc)
+    return HashedDenseEncoder(dim=384)
+
+
 class SemanticVectorStore:
     """
     Tagged Semantic Vector Store backed by FAISS (when installed) or NumPy cosine index.
-    Enforces Canonical Entity Registry grounding, trust-tier weighting, and expiry filtering.
+    Enforces Canonical Entity Registry grounding, trust-tier weighting, expiry filtering,
+    and optional on-disk persistence (`persist_dir`).
     """
 
     _TRUST_WEIGHTS = {
@@ -162,15 +177,67 @@ class SemanticVectorStore:
         encoder: EmbeddingBackend | None = None,
         corpus_path: str | Path | None = None,
         load_default_corpus: bool = True,
+        persist_dir: str | Path | None = None,
+        encoder_mode: str | None = None,
     ) -> None:
         self.registry = registry or get_canonical_registry()
-        self.encoder: EmbeddingBackend = encoder or HashedDenseEncoder(dim=384)
+        self.encoder: EmbeddingBackend = encoder or resolve_default_encoder(encoder_mode)
         self._documents: list[EvidenceItem] = []
         self._vectors: np.ndarray = np.zeros((0, self.encoder.dim), dtype=np.float32)
         self._faiss_index = faiss.IndexFlatIP(self.encoder.dim) if faiss is not None else None
+        self._persist_dir = Path(persist_dir) if persist_dir is not None else None
+        self._loading = False
 
-        if load_default_corpus:
-            self._load_corpus(corpus_path)
+        meta_file = self._persist_dir / "metadata.json" if self._persist_dir is not None else None
+        if meta_file is not None and meta_file.exists():
+            self._restore_from_persist_dir()
+        elif load_default_corpus:
+            self._loading = True
+            try:
+                self._load_corpus(corpus_path)
+            finally:
+                self._loading = False
+            if self._persist_dir is not None:
+                self.save_index(self._persist_dir)
+
+    def _restore_from_persist_dir(self) -> None:
+        """Restore persisted documents and vectors from `self._persist_dir`, re-encoding if needed."""
+        assert self._persist_dir is not None
+        meta_path = self._persist_dir / "metadata.json"
+        vec_path = self._persist_dir / "vectors.npy"
+        with open(meta_path, encoding="utf-8") as f:
+            payload = json.load(f)
+
+        raw_docs = [EvidenceItem.model_validate(item) for item in payload.get("documents", [])]
+        valid_pairs: list[tuple[int, EvidenceItem]] = [
+            (i, doc)
+            for i, doc in enumerate(raw_docs)
+            if all(self.registry.validate_id(eid) for eid in doc.entity_ids)
+        ]
+        docs = [doc for _, doc in valid_pairs]
+
+        same_encoder = (
+            payload.get("encoder") == self.encoder_backend
+            and int(payload.get("dim", -1)) == self.encoder.dim
+            and len(valid_pairs) == len(raw_docs)
+            and vec_path.exists()
+        )
+        if same_encoder:
+            vectors = np.load(vec_path).astype(np.float32)
+            self._documents = docs
+            self._vectors = vectors
+            if self._faiss_index is not None and vectors.shape[0] > 0:
+                self._faiss_index.add(vectors)
+            return
+
+        # Encoder or registry changed: re-encode valid documents with the active encoder
+        self._loading = True
+        try:
+            for doc in docs:
+                self.add_document(doc)
+        finally:
+            self._loading = False
+        self.save_index(self._persist_dir)
 
     @property
     def backend_name(self) -> str:
@@ -216,6 +283,8 @@ class SemanticVectorStore:
                 self._faiss_index.reset()
                 if self._vectors.shape[0] > 0:
                     self._faiss_index.add(self._vectors)
+            if self._persist_dir is not None and not self._loading:
+                self.save_index(self._persist_dir)
             return
 
         self._documents.append(safe_doc)
@@ -226,6 +295,8 @@ class SemanticVectorStore:
 
         if self._faiss_index is not None:
             self._faiss_index.add(vec)
+        if self._persist_dir is not None and not self._loading:
+            self.save_index(self._persist_dir)
 
     def index_validated_decision_playbook(
         self,
@@ -390,7 +461,11 @@ class SemanticVectorStore:
 
         metadata = [doc.model_dump(mode="json") for doc in self._documents]
         with open(out_dir / "metadata.json", "w", encoding="utf-8") as f:
-            json.dump({"documents": metadata, "dim": self.encoder.dim}, f, indent=2)
+            json.dump(
+                {"documents": metadata, "dim": self.encoder.dim, "encoder": self.encoder_backend},
+                f,
+                indent=2,
+            )
 
         np.save(out_dir / "vectors.npy", self._vectors)
         if self._faiss_index is not None:

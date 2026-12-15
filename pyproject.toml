@@ -46,7 +46,9 @@ geo = [
 ]
 ml = [
     "faiss-cpu>=1.8.0",
-    "sentence-transformers>=2.6.0",
+    "sentence-transformers>=3.3.0,<5.0.0",
+    "transformers>=4.46.0,<5.0.0",
+    "huggingface-hub>=0.24.0,<1.0.0",
     "rapidfuzz>=3.6.0"
 ]
 dev = [

@@ -526,12 +526,17 @@ export function RiskView({
             </p>
           </div>
 
-          {/* Quick Scenario Buttons (none ship: events come from live feeds or pasted reports) */}
+          {/* Explicit On-Demand Stress Tests & Red-Team Security Drills */}
           <div className={SCENARIO_PRESETS.length === 0 ? "hidden" : undefined}>
-            <div className="text-[10px] font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted mb-1.5">
-              Quick Test Presets
+            <div className="mb-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-light-text-muted dark:text-dark-text-muted">
+                On-Demand Stress Tests & Red-Team Drills (Simulated)
+              </div>
+              <p className="text-[10px] text-light-text-muted dark:text-dark-text-muted">
+                Separate from live feeds — loads test text into the workbench to exercise Stage A–E &amp; security guards on demand.
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {SCENARIO_PRESETS.map((preset) => (
                 <button
                   key={preset.id}

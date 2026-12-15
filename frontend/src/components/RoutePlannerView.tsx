@@ -19,6 +19,13 @@ const STATUS_STYLE: Record<RouteOption["status"], string> = {
 
 const TYPE_LABEL: Record<string, string> = { PORT: "Port", ICD: "Inland depot", PLANT: "Plant" };
 
+const QUICK_CORRIDORS = [
+  { label: "Mundra → Maruti Manesar", sourceId: "PORT_MUNDRA", destId: "PLANT_MARUTI_MANESAR" },
+  { label: "JNPA Mumbai → Skoda/VW Chakan", sourceId: "PORT_JNPA", destId: "PLANT_SKODA_VW_CHAKAN" },
+  { label: "Chennai Port → Hyundai Irungattukottai", sourceId: "PORT_CHENNAI", destId: "PLANT_HYUNDAI_CHENNAI" },
+  { label: "Krishnapatnam → Kia Penukonda", sourceId: "PORT_KRISHNAPATNAM", destId: "PLANT_KIA_PENUKONDA" },
+] as const;
+
 function label(e: CanonicalEntity) {
   return `${e.name} (${e.region})`;
 }
@@ -48,15 +55,15 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
 
   const resolve = (text: string) => byLabel.get(text.trim().toLowerCase()) ?? text.trim();
 
-  const search = async () => {
-    if (!source.trim() || !destination.trim()) {
+  const runSearch = async (srcInput: string, dstInput: string) => {
+    if (!srcInput.trim() || !dstInput.trim()) {
       setError("Enter both a source and a destination.");
       return;
     }
     setLoading(true);
     setError(null);
     try {
-      const res = await asciApi.findRoutes(resolve(source), resolve(destination));
+      const res = await asciApi.findRoutes(resolve(srcInput), resolve(dstInput));
       setResult(res);
       setExpanded(res.routes.length ? 0 : null);
     } catch (err) {
@@ -65,6 +72,18 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
     } finally {
       setLoading(false);
     }
+  };
+
+  const search = () => runSearch(source, destination);
+
+  const selectQuickCorridor = (sourceId: string, destId: string) => {
+    const srcEnt = entities.find((e) => e.id === sourceId);
+    const dstEnt = entities.find((e) => e.id === destId);
+    const srcText = srcEnt ? label(srcEnt) : sourceId;
+    const dstText = dstEnt ? label(dstEnt) : destId;
+    setSource(srcText);
+    setDestination(dstText);
+    void runSearch(sourceId, destId);
   };
 
   const counts = useMemo(() => {
@@ -122,6 +141,20 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
             </option>
           ))}
         </datalist>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">Popular corridors:</span>
+          {QUICK_CORRIDORS.map((c) => (
+            <button
+              key={`${c.sourceId}-${c.destId}`}
+              type="button"
+              disabled={loading}
+              onClick={() => selectQuickCorridor(c.sourceId, c.destId)}
+              className="rounded-full border border-paper-line bg-paper-bg px-3 py-1 text-[12px] text-ink-secondary transition hover:border-olive-600/50 hover:text-ink-primary disabled:opacity-50"
+            >
+              {c.label}
+            </button>
+          ))}
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-muted">
           <span>
             {entities.length} places: ports, inland container depots and plants across India. Disruptions come from the

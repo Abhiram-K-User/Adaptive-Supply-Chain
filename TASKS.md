@@ -30,7 +30,9 @@ Gates Remaining:  Gate G5 [PENDING FINAL AUDIT]
 
 Owner counts include shared tasks and therefore overlap. Counts above are recalculated from the actual checklist, correcting the previous stale 65-task summary.
 
-**Phase 8 complete and handed off — 21 November 2026:** Suites S1–S6, all nine ablations on both scales, the standing ingestion worker and measured-results UI are implemented and verified. Final regression: **197 passed**. Exhaustive S1: **255 cases**, 100% reproducibility, zero L1/L2 breaches and full-corridor P95 **369.07 ms**. S2: **140/140 snapshots passed**. All **18 ablation reports** passed integrity checks, and control/risk replay reproduced the original real-provider collection. Chromium verified both scales, target outcomes, JSON downloads, dark/light selected-tab contrast and zero JavaScript page errors. SciPy's upstream HiGHS performance regression was resolved by requiring **SciPy >=1.15.3**, retaining the original two-second S1 test limit. An initial Windows native diagnostic did not recur in five concurrent episode/restart cycles (15 episodes) or the clean final regression rerun; evidence is retained in `local_data/review`. Research target misses remain explicitly reported. The application is running at **http://127.0.0.1:5173/**; our implementation scope ends here; the team owns the three remaining Phase 9 tasks.
+**Phase 9 progress — 15 December 2026 (`30f4018`):** Added the national `v2_india` network (`46` entities, `173` links, provenance in `data/seeds/india_sources.json`), live-only feed sync (GDACS RSS fallback, national news, Open-Meteo weather, PortWatch for all ports), `/routes`, `/ports/activity`, and `/sources` endpoints, `RoutePlannerView.tsx`, Gate G5 master runner (`scripts/run_all_benchmarks.py`), and API/UI rehearsal scripts (`scripts/rehearse_demo.py`, `scripts/rehearse_demo_ui.py`). Offline API rehearsal (`rehearse_demo.py --offline`) passed with zero backend errors. Remaining for Gate G5: full browser UI rehearsal/freeze (`rehearse_demo_ui.py`) and offline Docker container verification.
+
+*(Prior Phase 8 handoff — 21 November 2026: Suites S1–S6 [140/140 S2 snapshots, 255 S1 cases], all 18 ablation reports, standing ingestion worker, and `TraceView.tsx` telemetry verified; **SciPy >=1.15.3** required for HiGHS performance.)*
 
 ---
 
@@ -178,14 +180,14 @@ The implementation and verification workload is divided across 5 core engineerin
 - [x] **`[M5]` Multi-Stage Dockerfile**: Build production `Dockerfile` with Stage 0 (`node:22-alpine` compiling `frontend/dist`) and Stage 1 (`python:3.11-slim` running Uvicorn).
 - [x] **`[M3]` Persistence CLI & Seed Defaults**: Build `scripts/run_demo.py` supporting `--data-dir ./local_data`, `--preload`, and `--ephemeral` options.
 - [x] **`[M5]` Master One-Command Reproducibility Runner (Gate G5)**: Built `scripts/run_all_benchmarks.py`: runs S1, S2, S3, S4, S6, ablation studies 1-9 and the full regression suite, then writes booktabs LaTeX tables, pgfplots figures (`latex/thesis_results.tex`), `gate_g5_report.json` and `GATE_G5.md`. Verified locally with `--quick` (S1-S4, S6 and regression passed, **197 tests**; ablations 1-5, 7-9 completed at both scales). Study 6 replays recorded real-LLM planner responses from `local_data/llm_planner_cache`, which is gitignored and absent from the repository. Without that cache, or `--record-llm` with a provider key, the runner reports Study 6 as blocked and does not pass the gate. The Docker image now includes `tests/`; the container run has not been executed.
-- [ ] **`[M4 & M5]` End-to-End Demo Rehearsal & Freeze**: Execute full multi-scenario rehearsal (Cyclone Michaung Steps 0–9, Kamarajar Strike, Ranipet Flood) with zero UI or backend errors.
-- [ ] **`[M5]` Final Gate G5 Sign-Off**: Confirm all 5 gates pass and Docker container builds and executes completely offline from cached seeds.
+- [ ] **`[M4 & M5]` End-to-End Demo Rehearsal & Freeze**: API-level offline rehearsal (`scripts/rehearse_demo.py --offline`) passed on `v2_india` (`46` entities, `173` links, zero backend errors); browser click-through rehearsal (`scripts/rehearse_demo_ui.py`) and UI freeze pending.
+- [ ] **`[M5]` Final Gate G5 Sign-Off**: Confirm all 5 gates pass (`scripts/run_all_benchmarks.py` full run) and Docker container builds and executes completely offline from cached seeds.
 
 ---
 
 ## 3. Sprint Focus: Immediate Next Tasks
 
-The dependency tasks below are retained as verification references. **Phase 8 is complete and handed off to the team.** The team owns Phase 9's master Docker runner/figures, full UI rehearsal/freeze and final Gate G5 audit. No additional Phase 9 task was undertaken in this scope. See the handoff notes in `docs/SETUP.md`, section 6.7.
+The dependency tasks below are retained as verification references. **Phases 1–8 are complete**, and Phase 9 has delivered the national `v2_india` network, live-only sync, `/routes`, `scripts/run_all_benchmarks.py`, and rehearsal scripts (`scripts/rehearse_demo.py`, `scripts/rehearse_demo_ui.py`). Only full UI rehearsal/freeze and offline Docker Gate G5 execution remain. See `docs/SETUP.md` for configuration and handoff notes.
 
 ```mermaid
 flowchart TD
@@ -244,7 +246,7 @@ flowchart TD
 | **`[M2]`** | **Graph & Optimization Lead**<br>Stage B network graph, TTLS, propagation tiers, Stage D OR-Tools + HiGHS, verifiers | 16 | 0 | Phase 8 verified; handed off |
 | **`[M3]`** | **Data & Backbone Lead**<br>Stage A adapters, PortWatch detector, Entity Registry, USKL stores, FastAPI core | 20 | 0 | Phase 8 data and ingestion work verified |
 | **`[M4]`** | **Frontend & Visualization Lead**<br>React dashboard, Cytoscape graph, Leaflet map, What-If sandbox, Evidence view, Trace UI | 8 | 1 | End-to-end demo rehearsal and freeze |
-| **`[M5]`** | **QA, Evaluation & Delivery Lead**<br>Testing suites S1–S6, fault mutation harness, red-team audit, Docker, Gate G0–G5 sign-off | 23 | 3 | Phase 8 verified; Phase 9 assigned to the team |
+| **`[M5]`** | **QA, Evaluation & Delivery Lead**<br>Testing suites S1–S6, fault mutation harness, red-team audit, Docker, Gate G0–G5 sign-off | 24 | 2 | Full UI rehearsal/freeze & offline Docker Gate G5 audit |
 
 ---
 
@@ -257,4 +259,4 @@ flowchart TD
 | **G2** | **Graph & Solvers** (W6) | Stage B & D reproducible under fixed seeds; zero constraint breaches | ✅ **PASSED** | `tests/integration/test_gate_g2_benchmarks.py` |
 | **G3** | **Fault Catch Rate** (W6) | L1–L3 verifiers catch $\ge 99\%$ of injected synthetic plan faults | ✅ **PASSED** | `tests/unit/test_gate_g3_fault_mutations.py` (100% caught) |
 | **G4** | **Learned Policy** (W11) | Masked policy emits valid operators; $\ge 95\%$ citation support | ✅ **PASSED — existing ID/masking audit** | All six `test_learned_policy.py` cases passed. This audit validates citation IDs, not entailment; Phase 8 Study 4's semantic support target is **not met**. |
-| **G5** | **Reproducibility** (W14) | Full benchmark suite & demo run from a single command in Docker | ⏳ **PENDING** | Multi-stage Docker ready; master runner script pending |
+| **G5** | **Reproducibility** (W14) | Full benchmark suite & demo run from a single command in Docker | ⏳ **PENDING** | Multi-stage `Dockerfile`, `scripts/run_all_benchmarks.py`, & `rehearse_demo.py` ready; full UI rehearsal & offline Docker run pending |

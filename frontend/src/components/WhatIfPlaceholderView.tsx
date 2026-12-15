@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SlidersHorizontal, Play, AlertTriangle, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import type { CanonicalEntity, DisruptionEvent, PlanResponse, MitigationPlan, VerificationReport } from "../types/asci";
 
@@ -73,6 +73,18 @@ export function WhatIfPlaceholderView({
   const portsAndHubs = entities.filter(
     (e) => e.entity_type === "PORT" || e.entity_type === "ICD"
   );
+
+  useEffect(() => {
+    const activeTarget = activeEvent?.primary_entity_id;
+    if (activeTarget && portsAndHubs.some((e) => e.id === activeTarget)) {
+      setTargetEntityId(activeTarget);
+    } else if ((!targetEntityId || !portsAndHubs.some((e) => e.id === targetEntityId)) && portsAndHubs.length > 0) {
+      setTargetEntityId(portsAndHubs.find((e) => e.entity_type === "PORT")?.id ?? portsAndHubs[0].id);
+    }
+    if (activeEvent?.estimated_duration_days !== undefined) {
+      setDurationDays(activeEvent.estimated_duration_days);
+    }
+  }, [activeEvent?.event_id, activeEvent?.primary_entity_id, activeEvent?.estimated_duration_days, entities]);
 
   async function runWhatIf() {
     setLoading(true);

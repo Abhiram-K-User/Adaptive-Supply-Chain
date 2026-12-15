@@ -24,8 +24,12 @@ import { PipelineStepper } from "../components/common/PipelineStepper";
 import type {
   ActiveWorkspaceTab,
   CanonicalEntity,
+  ControllerMode,
+  DataSourcesResponse,
   DisruptionEvent,
   FeedsStatusResponse,
+  HealthResponse,
+  LLMStatusResponse,
   NetworkEdgeSummary,
   PlanResponse,
   PortActivityResponse,
@@ -38,6 +42,10 @@ interface OverviewPageProps {
   planResponse: PlanResponse | null;
   feedsStatus: FeedsStatusResponse | null;
   portActivity?: PortActivityResponse | null;
+  health?: HealthResponse | null;
+  llmStatus?: LLMStatusResponse | null;
+  dataSources?: DataSourcesResponse | null;
+  controllerMode?: ControllerMode;
   statusBanner: { message: string; kind: "info" | "ok" | "err" };
   onOpenTab: (tab: ActiveWorkspaceTab) => void;
   onRunOptimization?: () => void;
@@ -58,6 +66,10 @@ export function OverviewPage({
   planResponse,
   feedsStatus,
   portActivity = null,
+  health = null,
+  llmStatus = null,
+  dataSources = null,
+  controllerMode = "learned_mlp",
   statusBanner,
   onOpenTab,
   onRunOptimization,
@@ -206,6 +218,65 @@ export function OverviewPage({
           {feedsStatus?.last_polled_at
             ? `feeds synced ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
             : "feeds not synced in this session"}
+        </div>
+      </div>
+
+      {/* Data Provenance & Live Engine Strip */}
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <Layers className="h-3.5 w-3.5 text-olive-600" />
+            Network &amp; Citations
+          </div>
+          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
+            {health?.network_scale ?? "v2_india"} · {entities.length} nodes / {baseEdges.length} links
+          </div>
+          <div className="text-[11px] text-ink-muted">
+            {dataSources?.citations ? Object.keys(dataSources.citations).length : 21} cited public sources
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <Radio className="h-3.5 w-3.5 text-moss" />
+            Live Feeds (Zero Fallback)
+          </div>
+          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
+            PortWatch · GDACS · Open-Meteo · RSS
+          </div>
+          <div className="text-[11px] text-ink-muted">
+            {feedsStatus?.last_polled_at
+              ? `Synced ${new Date(feedsStatus.last_polled_at).toLocaleTimeString()}`
+              : "Click Sync feeds to poll live APIs"}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <Cpu className="h-3.5 w-3.5 text-olive-600" />
+            Agentic RAG &amp; LLM
+          </div>
+          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
+            {llmStatus?.configured
+              ? `${llmStatus.active_provider.toUpperCase()} (${llmStatus.model})`
+              : "deterministic-offline"}
+          </div>
+          <div className="text-[11px] text-ink-muted">
+            Controller: {controllerMode}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-paper-line bg-paper-card px-3.5 py-2.5">
+          <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+            <ShieldCheck className="h-3.5 w-3.5 text-moss" />
+            Optimizer &amp; Gate
+          </div>
+          <div className="mt-0.5 text-[12.5px] font-semibold text-ink-primary">
+            OR-Tools GLOP + SciPy HiGHS
+          </div>
+          <div className="text-[11px] text-ink-muted">
+            Dual-solver parity + L1–L3 citation gate
+          </div>
         </div>
       </div>
 
