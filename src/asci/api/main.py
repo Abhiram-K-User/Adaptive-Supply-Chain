@@ -7,17 +7,19 @@ evidence search, network topology, and canonical registry queries.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import random
+import threading
 import uuid
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -63,6 +65,7 @@ from asci.uskl.event_store import SQLiteEventStore
 from asci.uskl.graph_store import CorridorGraphStore
 from asci.uskl.timeseries_store import TimeSeriesStore
 from asci.uskl.vector_store import SemanticVectorStore
+from asci.utils.net import use_system_trust_store
 
 # ---------------------------------------------------------------------------
 # Request & Response Schemas
@@ -209,6 +212,7 @@ def create_app(
     Uses file-backed SQLite + JSONL persistence when `data_dir` (or env `ASCI_DATA_DIR`)
     is provided; falls back to in-memory stores for ephemeral testing.
     """
+    use_system_trust_store()
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         try:
@@ -225,11 +229,25 @@ def create_app(
     )
     api.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        # Comma-separated allow-list, e.g. "http://localhost:5173". Default "*" keeps prior behaviour; the
+        # built UI is same-origin and needs no CORS, so restrict this in any shared deployment.
+        allow_origins=[o.strip() for o in os.environ.get("ASCI_CORS_ORIGINS", "*").split(",") if o.strip()],
         allow_credentials=False,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # Optional shared key for state-changing requests. Off unless ASCI_API_KEY is set, so local use is
+    # unchanged. This is a deployment gate, not per-user authentication (put SSO in front for that).
+    required_api_key = os.environ.get("ASCI_API_KEY", "").strip()
+    if required_api_key:
+        @api.middleware("http")
+        async def require_api_key(request: Request, call_next):
+            if request.method not in ("GET", "HEAD", "OPTIONS") and not hmac.compare_digest(
+                request.headers.get("x-api-key", ""), required_api_key
+            ):
+                return JSONResponse(status_code=401, content={"detail": "Missing or invalid X-API-Key header."})
+            return await call_next(request)
+
     api.include_router(evaluation_router(Path(os.environ.get("ASCI_EVALUATION_DIR", "local_data/review/ablations"))))
 
     resolved_scale = network_scale or os.environ.get("ASCI_NETWORK_SCALE", "v0_core")
@@ -303,6 +321,9 @@ def create_app(
         live_telemetry.apply_to_graph_store(graph_store, enable_traffic=False)
 
     state_cache: dict[str, PipelineState] = {}
+    # Live telemetry rewrites graph edge costs/capacities in place; solving while that happens reads a
+    # half-updated graph. Serialise graph mutation and pipeline runs (FastAPI runs sync routes in threads).
+    graph_lock = threading.RLock()
     feed_status_cache: dict[str, Any] = {
         "live_feeds_enabled": os.environ.get("ASCI_LIVE_FEEDS_ENABLED", "true").strip().lower()
         not in ("0", "false", "no"),
@@ -581,10 +602,13 @@ def create_app(
             feed_status_cache["weather_telemetry"] = weather_adapter.last_telemetry
         if not use_fallback:
             live_telemetry.refresh_fx()
-        live_telemetry.apply_to_graph_store(
-            graph_store,
-            weather_telemetry=feed_status_cache.get("weather_telemetry"),
-        )
+        with graph_lock:
+            live_telemetry.apply_to_graph_store(
+                graph_store,
+                weather_telemetry=feed_status_cache.get("weather_telemetry"),
+                # Replay mode must be reproducible: never mix live TomTom traffic into a replay.
+                enable_traffic=not use_fallback,
+            )
         feed_status_cache["live_telemetry"] = live_telemetry.summary()
 
         return ReplayIngestResponse(
@@ -621,11 +645,20 @@ def create_app(
                 port_activity_state["error"] = f"{type(exc).__name__}: {exc}"
             port_activity_state["fetched_at"] = datetime.now(UTC).isoformat()
 
+        def _baseline_calls(port: Any) -> float | None:
+            # Live baseline (rolling year of PortWatch, refreshed weekly) when calibrated; otherwise the
+            # value measured when the network was built.
+            record = timeseries_store.get_baseline_record(port.id)
+            if record is not None and port.id in calibrated_ports():
+                return float(record["daily_vessel_calls"])
+            measured = port.metadata.get("baseline_daily_vessel_calls")
+            return float(measured) if measured is not None else None
+
         rows: list[dict[str, Any]] = []
         by_date: dict[str, float] = {}
         for p in ports:
             series = timeseries_store.query_recent_series(p.id, window_days=days)
-            baseline = p.metadata.get("baseline_daily_vessel_calls")
+            baseline = _baseline_calls(p)
             prior = [o.vessel_calls for o in series[:-1]]
             z = drop = None
             if len(prior) >= 3:
@@ -647,7 +680,7 @@ def create_app(
                 "z_score": z, "drop_ratio": drop,
                 "forecast": timeseries_store.forecast_entity_calls(p.id, horizon_days=7).model_dump(mode="json"),
             })
-        network_baseline = sum(float(p.metadata.get("baseline_daily_vessel_calls") or 0) for p in ports)
+        network_baseline = sum(_baseline_calls(p) or 0.0 for p in ports)
         return {
             "source": "IMF PortWatch daily port calls (AIS)",
             "source_url": "https://portwatch.imf.org",
@@ -658,6 +691,64 @@ def create_app(
                 {"date": d, "calls": round(v, 1), "baseline": round(network_baseline, 1)}
                 for d, v in sorted(by_date.items())
             ],
+        }
+
+    # --- Live port calibration from the full IMF PortWatch history (2019 onward) -------------------
+    calibration_state: dict[str, Any] = {"running": False, "last_error": None, "last_summary": None}
+
+    def calibrated_ports() -> set[str]:
+        return {m["entity_id"] for m in timeseries_store.get_calibration_status()}
+
+    def _run_port_calibration() -> dict[str, Any]:
+        from asci.ingestion.portwatch_history import fetch_portwatch_history
+
+        if calibration_state["running"]:
+            return {"status": "already_running"}
+        calibration_state["running"] = True
+        try:
+            observations, errors = fetch_portwatch_history(registry)
+            if not observations:
+                calibration_state["last_error"] = f"PortWatch history unavailable: {errors or 'no rows'}"
+                return {"status": "unavailable", "errors": errors}
+            summary = timeseries_store.calibrate_from_history(observations)
+            summary["fetch_errors"] = errors
+            calibration_state.update(last_error=None, last_summary=summary)
+            return {"status": "calibrated", **summary}
+        except Exception as exc:  # noqa: BLE001 - surfaced to the caller and the status endpoint
+            calibration_state["last_error"] = f"{type(exc).__name__}: {exc}"
+            return {"status": "failed", "error": calibration_state["last_error"]}
+        finally:
+            calibration_state["running"] = False
+
+    def _calibration_stale(max_age_days: float = 7.0) -> bool:
+        meta = timeseries_store.get_calibration_status()
+        if not meta:
+            return True
+        newest = max(datetime.fromisoformat(m["updated_at"]) for m in meta)
+        return (datetime.now(UTC) - newest).total_seconds() > max_age_days * 86400
+
+    # Weekly auto-refresh in the background at startup (persisted when ASCI_DATA_DIR is set).
+    # Skipped offline, under tests, or with ASCI_PORTWATCH_CALIBRATION=0.
+    if (
+        os.environ.get("ASCI_PORTWATCH_CALIBRATION", "1").strip().lower() not in ("0", "false", "no")
+        and os.environ.get("ASCI_OFFLINE", "").strip().lower() not in ("1", "true", "yes")
+        and "PYTEST_CURRENT_TEST" not in os.environ
+        and _calibration_stale()
+    ):
+        threading.Thread(target=_run_port_calibration, name="portwatch-calibration", daemon=True).start()
+
+    @api.post("/ports/calibrate", tags=["Network"])
+    def calibrate_ports() -> dict[str, Any]:
+        """Refit every port baseline and recovery curve from the full IMF PortWatch history now."""
+        return _run_port_calibration()
+
+    @api.get("/ports/calibration", tags=["Network"])
+    def get_port_calibration() -> dict[str, Any]:
+        """Where each port's baseline and recovery curve came from (measured vs prior), and when."""
+        return {
+            "running": calibration_state["running"],
+            "last_error": calibration_state["last_error"],
+            "ports": timeseries_store.get_calibration_status(),
         }
 
     @api.get("/ports/{entity_id}/forecast", tags=["Network"])
@@ -794,6 +885,8 @@ def create_app(
         }
         port_z = _port_anomalies()
 
+        endpoints = {src.id, dst.id}
+        endpoint_disruptions: dict[tuple[str, str, str], dict[str, Any]] = {}
         routes: list[dict[str, Any]] = []
         for legs in found:
             nodes = [legs[0][0]] + [leg[1] for leg in legs]
@@ -801,8 +894,10 @@ def create_app(
             for ev in active_events:
                 hit = [n for n in nodes if n in ev.affected_entity_ids]
                 if hit:
+                    # Attribute the event to a stop the route could avoid when it touches one.
+                    at = next((n for n in hit if n not in endpoints), hit[0])
                     disruptions.append({
-                        "kind": "EVENT", "at": hit[0], "at_name": registry.get(hit[0]).name,
+                        "kind": "EVENT", "at": at, "at_name": registry.get(at).name,
                         "severity": ev.severity, "title": ev.raw_headline, "source": ev.source_feed,
                         "url": (ev.source_urls or [None])[0], "event_id": ev.event_id,
                         "event_type": ev.event_type.value, "duration_days": ev.estimated_duration_days,
@@ -824,6 +919,21 @@ def create_app(
                         "title": f"PortWatch vessel calls well below recent days (z = {z})",
                         "source": "IMF PortWatch", "url": "https://portwatch.imf.org",
                     })
+            # Disruptions at the source or destination hit every route equally, so they are reported once
+            # (endpoint_disruptions) and do not drive the ranking. Routes compete on what they can avoid.
+            on_route: list[dict[str, Any]] = []
+            for d in disruptions:
+                if d["at"] in endpoints:
+                    endpoint_disruptions.setdefault((d["kind"], d["at"], d["title"]), d)
+                else:
+                    on_route.append(d)
+            disruptions = on_route
+            # Combined exposure: chance at least one on-route disruption bites, treating severities as
+            # independent probabilities. 0 = clear; it grows with both the number and severity of hits.
+            survive = 1.0
+            for d in disruptions:
+                survive *= 1.0 - max(0.0, min(1.0, float(d["severity"])))
+            exposure = round(1.0 - survive, 4)
             worst = max((d["severity"] for d in disruptions), default=0.0)
             has_event = any(d["kind"] == "EVENT" for d in disruptions)
             status_label = (
@@ -844,15 +954,31 @@ def create_app(
                 "cost_usd_per_teu": round(sum(float(at.get("base_cost_per_teu") or 0) for _, _, at in legs), 2),
                 "status": status_label,
                 "worst_severity": worst,
+                "disruption_exposure": exposure,
                 "disruptions": disruptions,
+                "recommended": False,
             })
         # Drop detours: anything more than 1.6x the shortest route's distance is not a practical option.
         if routes:
             shortest = min(r["distance_km"] for r in routes)
             routes = [r for r in routes if r["distance_km"] <= 1.6 * shortest + 50]
-        rank = {"CLEAR": 0, "WATCH": 1, "DISRUPTED": 2, "SEVERE": 3}
-        routes.sort(key=lambda r: (rank[r["status"]], r["transit_time_hrs"], r["cost_usd_per_teu"]))
+        # Least disruption first, then fastest, then cheapest.
+        routes.sort(key=lambda r: (r["disruption_exposure"], r["transit_time_hrs"], r["cost_usd_per_teu"]))
+        recommendation: dict[str, Any] | None = None
+        if routes:
+            best = routes[0]
+            best["recommended"] = True
+            peers = [r for r in routes[1:] if r["disruption_exposure"] == best["disruption_exposure"]]
+            if best["disruption_exposure"] == 0.0:
+                why = "No disruption reported at any intermediate stop"
+            else:
+                why = f"Lowest disruption exposure of {len(routes)} routes ({round(best['disruption_exposure'] * 100)}%)"
+            if peers:
+                why += f"; fastest of {len(peers) + 1} equally exposed routes"
+            recommendation = {"index": 0, "reason": why + "."}
         return {
+            "recommendation": recommendation,
+            "endpoint_disruptions": list(endpoint_disruptions.values()),
             "source": {"id": src.id, "name": src.name, "region": src.region, "type": src.entity_type.value},
             "destination": {"id": dst.id, "name": dst.name, "region": dst.region, "type": dst.entity_type.value},
             "route_count": len(routes),
@@ -887,10 +1013,11 @@ def create_app(
     def refresh_live_telemetry() -> dict[str, Any]:
         """Refresh live ECB USD/INR FX, weather-coupled speed/cost factors, and optional traffic flow."""
         live_telemetry.refresh_fx(force=True)
-        summary = live_telemetry.apply_to_graph_store(
-            graph_store,
-            weather_telemetry=feed_status_cache.get("weather_telemetry"),
-        )
+        with graph_lock:
+            summary = live_telemetry.apply_to_graph_store(
+                graph_store,
+                weather_telemetry=feed_status_cache.get("weather_telemetry"),
+            )
         feed_status_cache["live_telemetry"] = summary
         return summary
 
@@ -970,7 +1097,8 @@ def create_app(
             recorded_steps = len(current.trace)
             state_cache[session_id] = current
 
-        final_state, _ = pipeline.run(initial_state, cfg, rng, on_step=record_progress)
+        with graph_lock:
+            final_state, _ = pipeline.run(initial_state, cfg, rng, on_step=record_progress)
 
         if final_state.candidate_plan:
             decision_store.save_plan(
@@ -1091,7 +1219,8 @@ def create_app(
                 status=PipelineStatus.PERCEIVED,
                 event=event,
             )
-            final_state, _ = pipeline.run(init_state, cfg, rng)
+            with graph_lock:
+                final_state, _ = pipeline.run(init_state, cfg, rng)
             plan = final_state.candidate_plan
             if plan:
                 resolved_plan_id = plan.plan_id
@@ -1188,7 +1317,7 @@ def create_app(
         hazard_type: Annotated[str, Query()],
         day_offset: Annotated[int, Query(ge=0, le=90)],
         observed_teu: Annotated[float, Query(ge=0.0)],
-        vessel_calls: Annotated[float, Query(ge=0.0)] = 0.0,
+        vessel_calls: Annotated[float | None, Query(ge=0.0, description="Omit if not observed")] = None,
         obs_date: Annotated[str, Query()] = "",
     ) -> dict[str, Any]:
         """Record realized post-event outcome & recalibrate USKL recovery curves (Loop L1)."""
@@ -1224,9 +1353,13 @@ def create_app(
             "HAZARD_PORT": timeseries_store.get_recovery_curve(entity_id, "HAZARD_PORT"),
             "HAZARD_WEATHER": timeseries_store.get_recovery_curve(entity_id, "HAZARD_WEATHER"),
         }
+        calibration = next(
+            (m for m in timeseries_store.get_calibration_status() if m["entity_id"] == entity_id), None
+        )
         return {
             "entity_id": entity_id,
             "baseline": baseline,
+            "calibration": calibration,
             "recovery_curves": curves,
             "recent_observations": [
                 {
@@ -1292,6 +1425,7 @@ def create_app(
             risk_mode=req.risk_mode,
             cvar_alpha=0.90,
             propagation_tier=req.propagation_tier,
+            network_scale=resolved_scale,  # type: ignore[arg-type]
         )
 
         initial_state = PipelineState(
@@ -1300,9 +1434,10 @@ def create_app(
         )
 
         try:
-            b_state, _ = stage_b.run(initial_state, cfg, rng)
-            c_state, _ = stage_c.run(b_state, cfg, rng)
-            d_state, _ = stage_d.run(c_state, cfg, rng)
+            with graph_lock:
+                b_state, _ = stage_b.run(initial_state, cfg, rng)
+                c_state, _ = stage_c.run(b_state, cfg, rng)
+                d_state, _ = stage_d.run(c_state, cfg, rng)
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -1312,27 +1447,34 @@ def create_app(
         sim_plan = d_state.candidate_plan
         sim_cost = sim_plan.objective_cost if sim_plan else 0.0
 
+        def _rail_share_pct(plan_obj: Any) -> float:
+            if plan_obj is None:
+                return 0.0
+            if "INTERMODAL_RAIL" in plan_obj.mode_split:
+                return round(plan_obj.mode_split["INTERMODAL_RAIL"] * 100.0, 1)
+            total_flow = sum(a.flow_teu for a in plan_obj.allocations)
+            rail_flow = sum(
+                a.flow_teu
+                for a in plan_obj.allocations
+                if getattr(a.mode, "value", str(a.mode)) in ("RAIL", "INTERMODAL_RAIL")
+            )
+            return round((rail_flow / max(1.0, total_flow)) * 100.0, 1)
+
+        # Without a baseline plan the "deltas" are measured against zero (i.e. absolute values),
+        # matching prior behaviour; with one, all three are true differences.
         baseline_cost = 0.0
+        baseline_unmet = 0.0
+        baseline_rail = 0.0
         if req.baseline_plan_id:
             bp = decision_store.get_plan(req.baseline_plan_id)
             if bp:
                 baseline_cost = bp.objective_cost
+                baseline_unmet = float(bp.unmet_demand_teu)
+                baseline_rail = _rail_share_pct(bp)
 
         cost_delta = round(sim_cost - baseline_cost, 2)
-        unmet_delta = round(float(sim_plan.unmet_demand_teu), 2) if sim_plan else 0.0
-
-        rail_share = 0.0
-        if sim_plan:
-            if "INTERMODAL_RAIL" in sim_plan.mode_split:
-                rail_share = round(sim_plan.mode_split["INTERMODAL_RAIL"] * 100.0, 1)
-            else:
-                total_flow = sum(a.flow_teu for a in sim_plan.allocations)
-                rail_flow = sum(
-                    a.flow_teu
-                    for a in sim_plan.allocations
-                    if getattr(a.mode, "value", str(a.mode)) in ("RAIL", "INTERMODAL_RAIL")
-                )
-                rail_share = round((rail_flow / max(1.0, total_flow)) * 100.0, 1)
+        unmet_delta = round((float(sim_plan.unmet_demand_teu) if sim_plan else 0.0) - baseline_unmet, 2)
+        rail_share = round(_rail_share_pct(sim_plan) - baseline_rail, 1)
 
         return WhatIfResponse(
             simulated_plan=sim_plan,
@@ -1347,5 +1489,20 @@ def create_app(
     return api
 
 
-load_local_dotenv()
-app = create_app(os.environ.get("ASCI_DATA_DIR"))
+_default_app: FastAPI | None = None
+
+
+def __getattr__(name: str) -> Any:
+    """
+    Build the module-level `app` lazily (PEP 562). Creating it at import time meant that
+    `backend.app.main` (which imports this module and builds its own app) constructed two apps,
+    each loading models, polling FX and opening the same SQLite / vector-index files.
+    `uvicorn asci.api.main:app` still works: uvicorn resolves the attribute through getattr.
+    """
+    global _default_app
+    if name == "app":
+        if _default_app is None:
+            load_local_dotenv()
+            _default_app = create_app(os.environ.get("ASCI_DATA_DIR"))
+        return _default_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

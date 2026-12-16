@@ -63,6 +63,7 @@ class TrainingReport:
     checkpoint_path: str | None = None
     temperature: float = 1.0
     ece_before_calibration: float = 0.0
+    calibration_split: str = "held_out"
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize report into primitive dictionary."""
@@ -97,7 +98,8 @@ def _compute_binary_auroc(labels: np.ndarray, scores: np.ndarray) -> float:
     n_pos = int(np.sum(pos_mask))
     n_neg = int(np.sum(neg_mask))
     if n_pos == 0 or n_neg == 0:
-        return 1.0
+        # AUROC is undefined with a single class; reporting 1.0 would claim perfect discrimination.
+        return float("nan")
 
     order = np.argsort(-scores, kind="mergesort")
     sorted_labels = labels[order]
@@ -186,8 +188,18 @@ def train_masked_mlp_controller(
     generator = OracleTrajectoryGenerator(seed=seed)
     samples, summaries = generator.generate_dataset(num_episodes=num_episodes)
     train_samples, val_samples = _split_samples_by_episode(samples)
+    # Fit the temperature on one half of the held-out episodes and report every metric on the other,
+    # so the reported ECE is not measured on the data the temperature was tuned on.
+    cal_samples = [s for s in val_samples if (s.episode_id // 5) % 2 == 0]
+    eval_samples = [s for s in val_samples if (s.episode_id // 5) % 2 == 1]
+    calibration_split = "held_out"
+    if not cal_samples or not eval_samples:  # tiny runs (e.g. unit tests): fall back, and say so
+        cal_samples, eval_samples = val_samples, val_samples
+        calibration_split = "shared_with_eval"
+    val_samples = eval_samples
 
     x_train, m_train, y_train, w_train, _ = _samples_to_tensors(train_samples)
+    x_cal, m_cal, y_cal, _, _ = _samples_to_tensors(cal_samples)
     x_val, m_val, y_val, _, c_val = _samples_to_tensors(val_samples)
 
     # Combine sample regret weights cleanly with beta factor: weight = 1 + beta * w_norm
@@ -241,7 +253,7 @@ def train_masked_mlp_controller(
         val_acc = float(np.mean(val_correct))
         ece_before = _compute_ece(val_probs_raw.max(dim=-1).values.cpu().numpy(), val_correct, num_bins=10)
 
-        best_temp = calibrate_policy_temperature(policy, x_val, m_val, y_val)
+        best_temp = calibrate_policy_temperature(policy, x_cal, m_cal, y_cal)
 
         _, val_probs = policy(x_val, m_val)
         val_preds = torch.argmax(val_probs, dim=-1)
@@ -295,6 +307,7 @@ def train_masked_mlp_controller(
                 "ece_before_calibration": ece_before,
                 "temperature": best_temp,
                 "auroc_rewrite": auroc_rewrite,
+                "calibration_split": calibration_split,
             },
         )
         saved_path = str(out_path)
@@ -313,6 +326,7 @@ def train_masked_mlp_controller(
         checkpoint_path=saved_path,
         temperature=best_temp,
         ece_before_calibration=ece_before,
+        calibration_split=calibration_split,
     )
     return policy, report
 
@@ -434,8 +448,11 @@ def audit_gate_g4_citations(
             + len(rejected_field)
         )
 
-    support_rate = float(supported_citations) / float(total_citations) if total_citations > 0 else 1.0
+    # An audit that checked no citations proves nothing: report 0.0 (fails any threshold) and flag it,
+    # instead of the previous 1.0 that let Gate G4 pass on an empty audit.
+    support_rate = float(supported_citations) / float(total_citations) if total_citations > 0 else 0.0
     return {
+        "audit_empty": total_citations == 0,
         "scenarios_audited": len(scenarios),
         "completed_runs": completed_runs,
         "mask_violations": mask_violations,

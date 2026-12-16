@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUpDown, CheckCircle2, CloudRain, ExternalLink, Loader2, Route, Ship } from "lucide-react";
+import { useEffect, useRef, useMemo, useState } from "react";
+import { AlertTriangle, ArrowDown, ArrowRight, ArrowUpDown, CheckCircle2, CloudRain, ExternalLink, Loader2, Route, Ship, Sparkles } from "lucide-react";
 import { asciApi } from "../api/client";
 import type { CanonicalEntity, FeedsStatusResponse, RouteOption, RoutesResponse } from "../types/asci";
 
@@ -55,26 +55,40 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
 
   const resolve = (text: string) => byLabel.get(text.trim().toLowerCase()) ?? text.trim();
 
+  // Only the latest search may write results (a quick-corridor click can overlap a typed search).
+  const searchRequestRef = useRef(0);
   const runSearch = async (srcInput: string, dstInput: string) => {
     if (!srcInput.trim() || !dstInput.trim()) {
       setError("Enter both a source and a destination.");
       return;
     }
+    const requestId = ++searchRequestRef.current;
+    const isLatest = () => requestId === searchRequestRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await asciApi.findRoutes(resolve(srcInput), resolve(dstInput));
+      if (!isLatest()) return;
+      // Keep the search in the URL (?from=…&to=…) so results can be shared and survive a reload.
+      const url = new URL(window.location.href);
+      url.searchParams.set("from", res.source.id);
+      url.searchParams.set("to", res.destination.id);
+      window.history.replaceState(window.history.state, "", url);
       setResult(res);
       setExpanded(res.routes.length ? 0 : null);
     } catch (err) {
+      if (!isLatest()) return;
       setResult(null);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
-  const search = () => runSearch(source, destination);
+  const search = () => {
+    if (loading) return;
+    return runSearch(source, destination);
+  };
 
   const selectQuickCorridor = (sourceId: string, destId: string) => {
     const srcEnt = entities.find((e) => e.id === sourceId);
@@ -85,6 +99,17 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
     setDestination(dstText);
     void runSearch(sourceId, destId);
   };
+
+  // Deep link: /?tab=routes&from=PORT_CHENNAI&to=PLANT_HYUNDAI_CHENNAI runs that search once entities load.
+  const deepLinkDone = useRef(false);
+  useEffect(() => {
+    if (deepLinkDone.current || entities.length === 0) return;
+    deepLinkDone.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const from = params.get("from");
+    const to = params.get("to");
+    if (from && to) selectQuickCorridor(from, to);
+  }, [entities]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const counts = useMemo(() => {
     const c = { CLEAR: 0, WATCH: 0, DISRUPTED: 0, SEVERE: 0 };
@@ -182,6 +207,32 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
             </div>
           </div>
 
+          {(result.endpoint_disruptions?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-brick/25 bg-brick-soft/60 px-4 py-3 text-[13px] text-ink-primary">
+              <div className="flex items-center gap-1.5 font-semibold">
+                <AlertTriangle className="h-4 w-4 text-brick" />
+                Disrupted at the source or destination: affects every route below
+              </div>
+              <ul className="mt-1.5 space-y-0.5 text-[12.5px] text-ink-secondary">
+                {result.endpoint_disruptions!.map((d, k) => (
+                  <li key={k}>
+                    <b className="text-ink-primary">{d.at_name}</b> · severity {Math.round(d.severity * 100)}% · {d.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {result.recommendation && result.routes[result.recommendation.index] && (
+            <div className="flex items-start gap-2 text-[13px] text-ink-secondary">
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-olive-600" />
+              <span>
+                <b className="text-ink-primary">Recommended: route #{result.recommendation.index + 1}.</b>{" "}
+                {result.recommendation.reason}
+              </span>
+            </div>
+          )}
+
           {result.routes.length === 0 && (
             <div className="card p-6 text-center text-[13px] text-ink-muted">No route connects these two places on the network.</div>
           )}
@@ -189,13 +240,19 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
           {result.routes.map((r, i) => {
             const open = expanded === i;
             return (
-              <div key={i} className="card overflow-hidden">
+              <div
+                key={i}
+                className={`card overflow-hidden ${r.recommended ? "border-olive-500 ring-1 ring-olive-500/30" : ""}`}
+              >
                 <button
                   type="button"
                   onClick={() => setExpanded(open ? null : i)}
                   className="flex w-full flex-wrap items-center gap-3 px-4 py-3 text-left hover:bg-paper-hover"
                 >
                   <span className="w-6 font-mono text-[12px] text-ink-muted">#{i + 1}</span>
+                  {r.recommended && (
+                    <span className="chip border-olive-500 bg-olive-50 text-olive-700">Recommended</span>
+                  )}
                   <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] font-bold ${STATUS_STYLE[r.status]}`}>
                     {r.status}
                   </span>
@@ -207,8 +264,14 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
                     {r.modes.join("+")}
                   </span>
                   {r.disruptions.length > 0 ? (
-                    <span className="inline-flex items-center gap-1 text-[12px] text-brick">
+                    <span
+                      className="inline-flex items-center gap-1 text-[12px] text-brick"
+                      title="Combined disruption exposure on intermediate stops"
+                    >
                       <AlertTriangle className="h-3.5 w-3.5" /> {r.disruptions.length}
+                      {r.disruption_exposure !== undefined && (
+                        <span className="font-mono text-[11px]">· {Math.round(r.disruption_exposure * 100)}%</span>
+                      )}
                     </span>
                   ) : (
                     <CheckCircle2 className="h-4 w-4 text-moss" />
@@ -234,7 +297,7 @@ export function RoutePlannerView({ entities, feedsStatus, onSyncFeeds, busy }: R
                       </ol>
                     </div>
                     <div>
-                      <div className="eyebrow mb-2">Disruptions along this route</div>
+                      <div className="eyebrow mb-2">Disruptions at stops along the way</div>
                       {r.disruptions.length === 0 ? (
                         <p className="text-[12.5px] text-ink-muted">
                           None reported at any stop on this route in the latest live data.

@@ -29,15 +29,24 @@ import type {
   WhatIfResponse,
 } from "../types/asci";
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+// Shared deployment key, sent when the backend sets ASCI_API_KEY. It ships in the bundle, so it gates
+// the deployment from drive-by requests; it is not per-user authentication.
+const API_KEY = (import.meta.env.VITE_ASCI_API_KEY as string | undefined) ?? "";
+
+export function apiHeaders(extra?: HeadersInit): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    ...(API_KEY ? { "X-API-Key": API_KEY } : {}),
+    ...Object.fromEntries(new Headers(extra ?? {}).entries()),
+  };
+}
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  // Spread init first so the merged headers are not overwritten by init.headers.
   const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
     ...init,
+    headers: apiHeaders(init?.headers),
   });
 
   if (!res.ok) {

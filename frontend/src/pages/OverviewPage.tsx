@@ -9,7 +9,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { CorridorMap } from "../components/CorridorMap";
-import { DonutChart, TrendAreaChart } from "../components/charts/Charts";
+import { SegmentedBar, TrendAreaChart } from "../components/charts/Charts";
+import { mode as modeColor } from "../theme";
 import { KpiCard } from "../components/common/KpiCard";
 import { PipelineStepper } from "../components/common/PipelineStepper";
 import type {
@@ -76,10 +77,10 @@ export function OverviewPage({
 
   const modeSegments = plan
     ? [
-        { label: "Intermodal Rail", value: railPct, color: "#56661A" },
-        { label: "Road Freight", value: roadPct, color: "#2F7A4D" },
+        { label: "Intermodal rail", value: railPct, color: modeColor.INTERMODAL_RAIL },
+        { label: "Road", value: roadPct, color: modeColor.ROAD },
       ]
-    : [{ label: "No plan yet", value: 100, color: "#D9D4C7" }];
+    : [];
 
   const allocations = [...(plan?.allocations ?? [])].sort(
     (a, b) => b.flow_teu - a.flow_teu
@@ -119,9 +120,6 @@ export function OverviewPage({
     });
   }, [events, rangeDays]);
 
-  const windowActiveEvents = windowEvents.filter(
-    (e) => e.status === "NEW" || e.status === "UPDATED"
-  );
   const windowMitigatedEvents = windowEvents.filter((e) => e.status === "MITIGATED");
 
   const plannedEvent = planResponse
@@ -166,6 +164,8 @@ export function OverviewPage({
 
   const plannedDailyTeu = Math.round(totalAllocatedTeu);
   const plannedRailTeu = Math.round(plannedDailyTeu * (railPct / 100));
+
+  const allActiveEvents = events.filter((e) => e.status === "NEW" || e.status === "UPDATED");
 
   return (
     <div className="space-y-4">
@@ -280,13 +280,15 @@ export function OverviewPage({
           subtitle={latestCalls ? `All ${entities.filter((e) => e.entity_type === "PORT").length} ports · ${latestCalls.label}` : "Measured AIS vessel calls"}
         />
 
+        {/* "Active" = unresolved (NEW/UPDATED) whatever its age, so it matches the nav badge; the
+            selected date range only scopes the "new" count. */}
         <KpiCard
-          title={`Disruptions (${dateRange === "today" ? "Today" : `${rangeDays}d`})`}
-          value={`${windowActiveEvents.length} Active`}
-          comparison={`${windowMitigatedEvents.length} Mitigated · ${operationalPortRatio}% Port Cap`}
-          status={windowActiveEvents.length === 0 ? "healthy" : "warning"}
-          trend={windowActiveEvents.length === 0 ? "up" : "down"}
-          subtitle={`${windowEvents.length} incidents in ${dateRangeLabel}`}
+          title="Active disruptions"
+          value={`${allActiveEvents.length}`}
+          comparison={`${windowEvents.length} new in ${dateRangeLabel} · ${windowMitigatedEvents.length} mitigated`}
+          status={allActiveEvents.length === 0 ? "healthy" : "warning"}
+          trend={allActiveEvents.length === 0 ? "up" : "down"}
+          subtitle={`${operationalPortRatio}% port capacity operational`}
         />
       </div>
 
@@ -318,8 +320,9 @@ export function OverviewPage({
             </button>
           </div>
 
-          <div className="p-3">
+          <div>
             <CorridorMap
+              embedded
               entities={entities}
               baseEdges={baseEdges}
               planNodes={dash?.geospatial_network?.nodes ?? []}
@@ -331,7 +334,7 @@ export function OverviewPage({
         </div>
 
         {/* Right Col: Segmented Mode Split Donut & Port Watch */}
-        <div className="card relative overflow-hidden p-4 flex flex-col justify-between">
+        <div className="card relative flex flex-col gap-5 overflow-hidden p-5">
           <div>
             <div className="border-b border-paper-line pb-2.5">
               <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-primary">
@@ -342,12 +345,11 @@ export function OverviewPage({
               </p>
             </div>
 
-            <div className="mt-4 flex justify-center">
-              <DonutChart
-                segments={modeSegments}
-                centerLabel="Allocated"
-                centerValue={`${railPct}% Rail`}
-                size={140}
+            <div className="mt-5">
+              <SegmentedBar
+                parts={modeSegments}
+                headline={plan ? `${railPct}%` : undefined}
+                headlineLabel={plan ? "of planned TEU moves by rail" : undefined}
               />
             </div>
           </div>
@@ -393,7 +395,8 @@ export function OverviewPage({
               data={trendData}
               seriesAName="90-day mean"
               seriesBName="Observed port calls"
-              height={200}
+              primary="B"
+              height={220}
               unit="calls"
             />
           ) : (

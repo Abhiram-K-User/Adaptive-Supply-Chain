@@ -165,7 +165,7 @@ class SuiteS1Runner:
         reg = pipe.stage_b.registry
         entity = reg.get(entity_id)
         total_demand = sum(
-            float(p.daily_demand_teu or 500.0) for p in reg.get_by_type(EntityType.PLANT)
+            float(p.daily_demand_teu if p.daily_demand_teu is not None else 500.0) for p in reg.get_by_type(EntityType.PLANT)
         ) or 1.0
 
         evt = DisruptionEvent(
@@ -218,9 +218,12 @@ class SuiteS1Runner:
             elif op.operator_type == OperatorType.VERIFY:
                 stage_d_ms = op.duration_ms
 
-        assert s1.candidate_plan is not None
-        assert s1.verification_report is not None
-        assert s1.graph_context is not None
+        if not (s1.candidate_plan is not None):
+            raise AssertionError("benchmark check failed: s1.candidate_plan is not None")  # explicit: survives python -O
+        if not (s1.verification_report is not None):
+            raise AssertionError("benchmark check failed: s1.verification_report is not None")  # explicit: survives python -O
+        if not (s1.graph_context is not None):
+            raise AssertionError("benchmark check failed: s1.graph_context is not None")  # explicit: survives python -O
 
         l1_l2_failures = [
             chk
@@ -362,8 +365,10 @@ class SuiteS1Runner:
         breach_count = sum(1 for c in cases if c.l1_l2_breach)
         max_dual_gap = max((c.dual_rel_diff_pct for c in cases), default=0.0)
 
-        tier1_cases = [c for c in cases if c.case_id.endswith("_S85") and c.propagation_tier == 1]
-        tier2_cases = [c for c in cases if c.case_id.endswith("_S85") and c.propagation_tier == 2]
+        # Match only the paired anchor cases: full-sweep IDs (..._FULL_{eid}_S85) also end in _S85 and
+        # would otherwise inflate the Tier-2 group with every node while Tier-1 holds only the anchors.
+        tier1_cases = [c for c in cases if c.case_id.endswith("_TIER1_S85") and c.propagation_tier == 1]
+        tier2_cases = [c for c in cases if c.case_id.endswith("_TIER2_S85") and c.propagation_tier == 2]
         tier_comparison = {
             "tier_1": {
                 "case_count": float(len(tier1_cases)),

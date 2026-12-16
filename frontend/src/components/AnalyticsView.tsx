@@ -60,7 +60,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("summary")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "summary"
-              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
+              ? "bg-ink-primary text-white shadow-xs dark:bg-accent-cyan dark:text-ink-primary"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >
@@ -73,7 +73,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("evidence")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "evidence"
-              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
+              ? "bg-ink-primary text-white shadow-xs dark:bg-accent-cyan dark:text-ink-primary"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >
@@ -86,7 +86,7 @@ export function AnalyticsView({
           onClick={() => setSubTab("traces")}
           className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
             subTab === "traces"
-              ? "bg-[#1B1B18] text-white shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18]"
+              ? "bg-ink-primary text-white shadow-xs dark:bg-accent-cyan dark:text-ink-primary"
               : "text-light-text-muted hover:text-light-text-primary hover:bg-white dark:text-dark-text-muted dark:hover:text-dark-text-primary dark:hover:bg-dark-card"
           }`}
         >

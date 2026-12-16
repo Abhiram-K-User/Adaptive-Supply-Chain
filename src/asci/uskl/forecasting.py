@@ -14,6 +14,7 @@ from __future__ import annotations
 import math
 import random
 from datetime import datetime, timedelta
+from statistics import NormalDist
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -48,6 +49,10 @@ class PortForecastResult(BaseModel):
     residual_std: float = Field(ge=0.0)
     conformal_q90: float = Field(ge=0.0)
     points: list[ForecastPoint] = Field(default_factory=list)
+    # Number of out-of-sample one-step residuals behind the interval, and whether the split-conformal
+    # 90% guarantee applies (needs >= 9 residuals the model was not tuned on; holds for horizon 1).
+    calibration_size: int = Field(default=0, ge=0)
+    coverage_guaranteed: bool = False
 
 
 def _fit_additive_holt_winters(
@@ -106,22 +111,32 @@ def forecast_port_calls(
     except ValueError:
         last_dt = datetime(2026, 1, 1)
 
+    min_cal = math.ceil(1.0 / alpha) - 1  # 9 residuals for a 90% split-conformal quantile
     if n >= 14:
         period = 7
+        # Split: tune smoothing parameters on the head only; the tail is a calibration set the model
+        # never saw while being tuned. Too short for both -> tune on everything, report a plain
+        # residual interval (no coverage guarantee).
+        cal_n = max(min_cal, n // 3)
+        split = n - cal_n >= 2 * period
+        tune_end = n - cal_n if split else n
         best_rmse = float("inf")
-        best_params = (0.0, 0.0, [0.0] * period, np.zeros(n))
+        best_cfg = (0.30, 0.0, 0.10)
         for a_l in (0.15, 0.30, 0.50):
             for b_t in (0.0, 0.10):
                 for g_s in (0.10, 0.25):
-                    lvl, trd, seas, fit = _fit_additive_holt_winters(y, a_l, b_t, g_s, period=period)
-                    rmse = float(np.sqrt(np.mean((y[period:] - fit[period:]) ** 2)))
+                    _, _, _, fit_head = _fit_additive_holt_winters(y[:tune_end], a_l, b_t, g_s, period=period)
+                    rmse = float(np.sqrt(np.mean((y[period:tune_end] - fit_head[period:]) ** 2)))
                     if rmse < best_rmse:
                         best_rmse = rmse
-                        best_params = (lvl, trd, seas, fit)
-        lvl, trd, seas, fit = best_params
-        abs_res = np.abs(y[period:] - fit[period:])
+                        best_cfg = (a_l, b_t, g_s)
+        # Run the filter over the full series with the chosen parameters: fit[t] is a one-step-ahead
+        # forecast made before y[t] was seen, so tail residuals are honest out-of-sample errors.
+        lvl, trd, seas, fit = _fit_additive_holt_winters(y, *best_cfg, period=period)
+        abs_res = np.abs(y[tune_end:] - fit[tune_end:]) if split else np.abs(y[period:] - fit[period:])
         raw_preds = [max(0.0, lvl + h * trd + seas[(n + h - 1) % period]) for h in range(1, horizon_days + 1)]
-        method = "seasonal_holt_winters_conformal"
+        guaranteed = split and len(abs_res) >= min_cal
+        method = "seasonal_holt_winters_conformal" if guaranteed else "seasonal_holt_winters_residual_interval"
     else:
         period = 1
         alpha_ewma = 0.35
@@ -131,9 +146,11 @@ def forecast_port_calls(
         for t in range(1, n):
             fit[t] = max(0.0, lvl)
             lvl = alpha_ewma * float(y[t]) + (1.0 - alpha_ewma) * lvl
+        # The EWMA constant is fixed (never fitted), so every one-step residual is out-of-sample.
         abs_res = np.abs(y[1:] - fit[1:])
         raw_preds = [max(0.0, lvl) for _ in range(1, horizon_days + 1)]
-        method = "ewma_conformal"
+        guaranteed = len(abs_res) >= min_cal
+        method = "ewma_conformal" if guaranteed else "ewma_residual_interval"
 
     m = len(abs_res)
     if m > 0:
@@ -147,6 +164,7 @@ def forecast_port_calls(
 
     points: list[ForecastPoint] = []
     for h, pred in enumerate(raw_preds, start=1):
+        # Guarantee is for one step ahead; widening by sqrt(h) is a random-walk heuristic for h > 1.
         hw = q90 * math.sqrt(h)
         points.append(
             ForecastPoint(
@@ -165,6 +183,8 @@ def forecast_port_calls(
         residual_std=round(res_std, 4),
         conformal_q90=round(q90, 4),
         points=points,
+        calibration_size=m,
+        coverage_guaranteed=guaranteed,
     )
 
 
@@ -231,38 +251,49 @@ def sample_monte_carlo_scenarios(
     sigma = max(0.08, min(0.32, 0.10 + 0.35 * max(0.0, residual_cv) + 0.15 * (1.0 - evidence_conf)))
     window = max(1, min(len(ts_curve) if ts_curve else 5, math.ceil(event.estimated_duration_days)))
 
-    samples: list[tuple[float, float]] = []
-    # Guarantee stratified lower-tail coverage so CVaR (alpha=0.90) sees realistic extreme severity shocks
-    tail_count = max(2, n // 5)
-    for i in range(n):
-        if empirical_episodes:
-            ep = empirical_episodes[rng.randrange(len(empirical_episodes))]
-            ep_w = min(len(ep), window)
-            ep_mean = sum(ep[:ep_w]) / ep_w
-            base_draw = 0.5 * ep_mean + 0.5 * expected_mult
-        else:
-            base_draw = expected_mult
+    # Stratified sampling of the standard-normal shock z. The lower tail gets extra draws so CVaR sees
+    # severe shocks, and every draw is weighted by (stratum mass / draws in stratum), so expected cost
+    # stays unbiased. (Previously tail draws were forced but weighted 1/n, over-weighting bad outcomes.)
+    tail_mass = 0.10
+    lower_n = max(2, n // 5)
+    upper_n = 1 if n >= 5 else 0
+    mid_n = n - lower_n - upper_n
+    strata = [
+        (0.0, tail_mass, lower_n),
+        (tail_mass, 1.0 - tail_mass if upper_n else 1.0, mid_n),
+        *([(1.0 - tail_mass, 1.0, upper_n)] if upper_n else []),
+    ]
+    std_normal = NormalDist()
 
-        if i < tail_count:
-            z = -abs(rng.gauss(1.35, 0.45))
-        elif i == tail_count and n >= 5:
-            z = abs(rng.gauss(1.10, 0.35))
-        else:
-            z = rng.gauss(0.0, 1.0)
+    samples: list[tuple[float, float, float]] = []
+    for lo, hi, count in strata:
+        if count <= 0:
+            continue
+        weight = (hi - lo) / count
+        for _ in range(count):
+            if empirical_episodes:
+                ep = empirical_episodes[rng.randrange(len(empirical_episodes))]
+                ep_w = min(len(ep), window)
+                ep_mean = sum(ep[:ep_w]) / ep_w
+                base_draw = 0.5 * ep_mean + 0.5 * expected_mult
+            else:
+                base_draw = expected_mult
+            u = lo + (hi - lo) * rng.random()
+            z = std_normal.inv_cdf(min(1.0 - 1e-9, max(1e-9, u)))
+            mult = round(max(0.05, min(0.95, base_draw + z * sigma)), 4)
+            dur_jitter = math.exp(rng.gauss(0.0, 0.18))
+            dur = round(max(0.5, min(14.0, event.estimated_duration_days * dur_jitter)), 2)
+            samples.append((mult, dur, weight))
 
-        mult = round(max(0.05, min(0.95, base_draw + z * sigma)), 4)
-        dur_jitter = math.exp(rng.gauss(0.0, 0.18))
-        dur = round(max(0.5, min(14.0, event.estimated_duration_days * dur_jitter)), 2)
-        samples.append((mult, dur))
-
-    # Order from lowest multiplier (worst severity) to highest
-    samples.sort(key=lambda pair: (pair[0], -pair[1]))
-    base_prob = round(1.0 / n, 6)
-    probs = [base_prob] * n
-    probs[0] = round(max(1e-6, 1.0 - sum(probs[1:])), 6)
+    # Order from lowest multiplier (worst severity) to highest; renormalise rounded weights to sum to 1.
+    samples.sort(key=lambda t: (t[0], -t[1]))
+    probs = [round(w, 6) for _, _, w in samples]
+    largest = max(range(len(probs)), key=lambda i: probs[i])
+    probs[largest] = round(max(1e-6, 1.0 - (sum(probs) - probs[largest])), 6)
+    samples_md = [(m, d) for m, d, _ in samples]
 
     scenarios: list[Scenario] = []
-    for idx, ((mult, dur), prob) in enumerate(zip(samples, probs, strict=True), start=1):
+    for idx, ((mult, dur), prob) in enumerate(zip(samples_md, probs, strict=True), start=1):
         scenarios.append(
             Scenario(
                 scenario_id=f"SCENARIO_MC_{idx:02d}",
@@ -273,3 +304,49 @@ def sample_monte_carlo_scenarios(
             )
         )
     return scenarios
+
+
+def detect_recovery_episodes(
+    observations: list[PortObservation],
+    drop_ratio: float = 0.60,
+    baseline_days: int = 28,
+    smooth_days: int = 7,
+    horizon_days: int = 14,
+    cooldown_days: int = 28,
+    min_baseline_calls: float = 2.0,
+) -> list[dict[str, object]]:
+    """
+    Find sustained port-call drops in a long daily history and return each recovery trajectory.
+
+    Daily call counts are small (often 1-10), so single-day dips are mostly noise. A drop is flagged
+    when the trailing `smooth_days` mean falls below `drop_ratio` x the mean of the preceding
+    `baseline_days`; its trajectory is the smoothed series over the next `horizon_days`, normalised to
+    that baseline. Validated on IMF PortWatch: it recovers Cyclone Michaung (Chennai and Kamarajar,
+    2023-12-05), Cyclone Biparjoy (Mundra, 2023-06-14) and the 2020 COVID lockdown (JNPA).
+    Ports whose baseline is below `min_baseline_calls` are too sparse to measure and yield nothing.
+    """
+    y = [float(o.vessel_calls) for o in observations]
+    dates = [str(o.obs_date) for o in observations]
+    n = len(y)
+    if n < baseline_days + smooth_days + horizon_days:
+        return []
+    rolling = [0.0] * n
+    window_sum = 0.0
+    for i in range(n):
+        window_sum += y[i]
+        if i >= smooth_days:
+            window_sum -= y[i - smooth_days]
+        rolling[i] = window_sum / min(i + 1, smooth_days)
+
+    episodes: list[dict[str, object]] = []
+    i = baseline_days + smooth_days
+    while i < n - horizon_days:
+        base_slice = y[i - smooth_days - baseline_days + 1 : i - smooth_days + 1]
+        base = sum(base_slice) / len(base_slice)
+        if base >= min_baseline_calls and rolling[i] < drop_ratio * base:
+            curve = [round(min(1.0, max(0.05, rolling[i + k] / base)), 4) for k in range(horizon_days)]
+            episodes.append({"start_date": dates[i], "baseline_calls": round(base, 3), "curve": curve})
+            i += cooldown_days
+            continue
+        i += 1
+    return episodes

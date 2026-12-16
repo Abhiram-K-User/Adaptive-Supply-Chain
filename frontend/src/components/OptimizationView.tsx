@@ -18,7 +18,8 @@ import {
   XCircle,
 } from "lucide-react";
 import { asciApi } from "../api/client";
-import { DonutChart } from "./charts/Charts";
+import { SegmentedBar } from "./charts/Charts";
+import { mode as modeColor } from "../theme";
 import { KpiCard } from "./common/KpiCard";
 import { WhatIfSandboxView } from "./WhatIfSandboxView";
 import type {
@@ -124,8 +125,8 @@ export function OptimizationView({
   const roadPct = Math.round((plan?.mode_split?.ROAD ?? 0) * 100);
 
   const modeSegments = [
-    { label: "Intermodal Rail", value: railPct, color: "#2F7F78" },
-    { label: "Road Freight", value: roadPct, color: "#8A5A2B" },
+    { label: "Intermodal rail", value: railPct, color: modeColor.INTERMODAL_RAIL },
+    { label: "Road", value: roadPct, color: modeColor.ROAD },
   ];
 
   const allocations = [...(plan?.allocations ?? [])].sort(
@@ -208,7 +209,7 @@ export function OptimizationView({
       </div>
 
       {/* 2. Solver Controls & Formulation Configuration */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-3">
         {/* Left Column: Parameter Configuration */}
         <div className="card p-4 space-y-4">
           <div className="border-b border-paper-line pb-3 space-y-1.5">
@@ -348,7 +349,7 @@ export function OptimizationView({
                   onChange={(e) =>
                     onChangeControls({ scenarioCount: Number(e.target.value) })
                   }
-                  className="w-full accent-[#56661a]"
+                  className="w-full accent-olive-600"
                 />
                 <div className="flex justify-between text-[10px] text-ink-muted">
                   <span>5 (Fast)</span>
@@ -679,12 +680,9 @@ export function OptimizationView({
                   Rail freight bypasses congested road corridors
                 </p>
               </div>
-              <DonutChart
-                segments={modeSegments}
-                centerLabel="Allocated"
-                centerValue={`${railPct}% Rail`}
-                size={110}
-              />
+              <div className="w-full sm:max-w-xs">
+                <SegmentedBar parts={modeSegments} />
+              </div>
             </div>
           </div>
 
@@ -899,7 +897,7 @@ export function OptimizationView({
                     setTimeout(loadDecisions, 600);
                   }}
                   disabled={busy || !plan}
-                  className="flex items-center gap-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm"
+                  className="flex items-center gap-1.5 rounded-xl bg-ink-primary hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm"
                 >
                   <Edit3 className="h-4 w-4" />
                   <span>Save Edits with Overrides</span>

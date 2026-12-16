@@ -1,3 +1,4 @@
+import { API_BASE, apiHeaders } from "../api/client";
 import { useEffect, useState } from "react";
 import { SlidersHorizontal, Play, AlertTriangle, CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import type { CanonicalEntity, DisruptionEvent, PlanResponse, MitigationPlan, VerificationReport } from "../types/asci";
@@ -102,9 +103,9 @@ export function WhatIfSandboxView({
     };
 
     try {
-      const res = await fetch("/whatif", {
+      const res = await fetch(`${API_BASE}/whatif`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: apiHeaders(),
         body: JSON.stringify(payload),
       });
 

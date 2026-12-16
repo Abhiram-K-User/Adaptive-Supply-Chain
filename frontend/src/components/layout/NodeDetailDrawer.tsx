@@ -49,8 +49,17 @@ interface NodeDetailDrawerProps {
 
 interface OutcomesPayload {
   baseline?: {
-    avg_daily_teu?: number;
-    avg_vessel_calls?: number;
+    // Field names match the backend `port_baselines` row returned by GET /outcomes/{id}.
+    daily_vessel_calls?: number;
+    daily_teu_capacity?: number;
+    avg_dwell_time_days?: number;
+  } | null;
+  calibration?: {
+    baseline_window_start: string;
+    baseline_window_end: string;
+    history_days: number;
+    episode_count: number;
+    curve_source: "portwatch_history_episodes" | "prior_insufficient_episodes";
   } | null;
   recovery_curves?: Record<string, number[]>;
   recent_observations?: Array<{
@@ -148,6 +157,7 @@ export function NodeDetailDrawer({
       return;
     }
     let active = true;
+    setOutcomes(null); // don't show the previous node's data under the new node's header
     setLoadingOutcomes(true);
     asciApi
       .getOutcomesForEntity(nodeId, 30)
@@ -665,7 +675,7 @@ export function NodeDetailDrawer({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => onRunPlanForEvent(ev.event_id)}
-                                className="inline-flex items-center gap-1 rounded-md bg-[#1B1B18] px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+                                className="inline-flex items-center gap-1 rounded-md bg-ink-primary px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
                               >
                                 {busy && mitigatingEventId !== ev.event_id ? (
                                   <Loader2 className="h-3 w-3 animate-spin" />
@@ -826,10 +836,19 @@ export function NodeDetailDrawer({
                 {outcomes?.baseline && (
                   <div className="text-[11px] text-light-text-secondary dark:text-dark-text-secondary space-y-1.5">
                     <div>
-                      Usual daily volume:{" "}
-                      <strong>{outcomes.baseline.avg_daily_teu ?? "N/A"} containers/day</strong>
-                      {outcomes.baseline.avg_vessel_calls
-                        ? ` · ${outcomes.baseline.avg_vessel_calls} ship arrivals/day`
+                      {outcomes.calibration && (
+                        <div className="mb-1 text-[10.5px] text-ink-muted">
+                          Measured from IMF PortWatch ({outcomes.calibration.baseline_window_start} to{" "}
+                          {outcomes.calibration.baseline_window_end})
+                          {outcomes.calibration.curve_source === "portwatch_history_episodes"
+                            ? ` · recovery curve from ${outcomes.calibration.episode_count} real disruptions since 2019`
+                            : " · too few past disruptions to measure a recovery curve; using the default"}
+                        </div>
+                      )}
+                      Usual daily capacity:{" "}
+                      <strong>{outcomes.baseline.daily_teu_capacity ?? "N/A"} containers/day</strong>
+                      {outcomes.baseline.daily_vessel_calls
+                        ? ` · ${outcomes.baseline.daily_vessel_calls} ship arrivals/day`
                         : ""}
                     </div>
                     {hazardCurve.length > 0 && (
@@ -864,7 +883,7 @@ export function NodeDetailDrawer({
                   onClose();
                   onOpenWhatIf();
                 }}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-ink-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 transition dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 <span>Open Route Planner &amp; Simulator</span>

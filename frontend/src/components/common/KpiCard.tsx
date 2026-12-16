@@ -1,4 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { reference, status as statusColor } from "../../theme";
 
 export type KpiStatus = "healthy" | "warning" | "critical" | "info" | "neutral";
 
@@ -18,11 +19,11 @@ export interface KpiCardProps {
 }
 
 const TONE: Record<KpiStatus, { dot: string; text: string; stroke: string }> = {
-  healthy: { dot: "bg-moss", text: "text-moss", stroke: "#2F7A4D" },
-  warning: { dot: "bg-ochre", text: "text-ochre", stroke: "#B7811A" },
-  critical: { dot: "bg-brick", text: "text-brick", stroke: "#B4432E" },
-  info: { dot: "bg-olive-600", text: "text-olive-700", stroke: "#56661A" },
-  neutral: { dot: "bg-ink-muted", text: "text-ink-secondary", stroke: "#8B877C" },
+  healthy: { dot: "bg-moss", text: "text-moss", stroke: statusColor.good },
+  warning: { dot: "bg-ochre", text: "text-ochre", stroke: statusColor.warning },
+  critical: { dot: "bg-brick", text: "text-brick", stroke: statusColor.critical },
+  info: { dot: "bg-olive-600", text: "text-olive-700", stroke: reference },
+  neutral: { dot: "bg-ink-muted", text: "text-ink-secondary", stroke: reference },
 };
 
 export function KpiCard({
@@ -68,14 +69,14 @@ export function KpiCard({
   const TrendIcon = trend === "up" ? ArrowUpRight : trend === "down" ? ArrowDownRight : Minus;
 
   return (
-    <div className="card flex min-h-[136px] flex-col justify-between p-4">
+    <div className="card card-hover flex min-h-[136px] flex-col justify-between p-5">
       <div className="flex items-start justify-between gap-2">
         <span className="eyebrow truncate">{title}</span>
-        <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${tone.dot}`} title={resolved} />
+        <span className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${tone.dot}`} title={resolved} aria-label={`Status: ${resolved}`} />
       </div>
 
       <div className="my-2 flex items-baseline gap-1.5">
-        <span className="font-display text-[38px] leading-none text-ink-primary">{value}</span>
+        <span className="text-[32px] font-semibold leading-none tracking-tight text-ink-primary">{value}</span>
         {unit && <span className="font-mono text-[11px] text-ink-muted">{unit}</span>}
       </div>
 
@@ -91,7 +92,7 @@ export function KpiCard({
           <svg width={width} height={height} className="shrink-0" aria-hidden="true">
             <polyline
               fill="none"
-              stroke={tone.stroke}
+              stroke={reference}
               strokeWidth="1.5"
               strokeLinecap="round"
               strokeLinejoin="round"

@@ -11,7 +11,9 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
+import threading
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
@@ -187,6 +189,8 @@ class SemanticVectorStore:
         self._faiss_index = faiss.IndexFlatIP(self.encoder.dim) if faiss is not None else None
         self._persist_dir = Path(persist_dir) if persist_dir is not None else None
         self._loading = False
+        # Guards documents/vectors/FAISS index, which live ingestion mutates while requests query them.
+        self._lock = threading.RLock()
 
         meta_file = self._persist_dir / "metadata.json" if self._persist_dir is not None else None
         if meta_file is not None and meta_file.exists():
@@ -222,8 +226,11 @@ class SemanticVectorStore:
             and len(valid_pairs) == len(raw_docs)
             and vec_path.exists()
         )
-        if same_encoder:
-            vectors = np.load(vec_path).astype(np.float32)
+        vectors = np.load(vec_path).astype(np.float32) if same_encoder else None
+        if vectors is not None and vectors.shape[0] != len(docs):
+            logger.warning("Persisted vector count %d != document count %d; re-encoding.", vectors.shape[0], len(docs))
+            vectors = None
+        if vectors is not None:
             self._documents = docs
             self._vectors = vectors
             if self._faiss_index is not None and vectors.shape[0] > 0:
@@ -256,6 +263,10 @@ class SemanticVectorStore:
 
     def add_document(self, doc: EvidenceItem) -> None:
         """Index an evidence document after validating referenced entity IDs."""
+        with self._lock:
+            self._add_document_locked(doc)
+
+    def _add_document_locked(self, doc: EvidenceItem) -> None:
         for entity_id in doc.entity_ids:
             if not self.registry.validate_id(entity_id):
                 raise ValueError(
@@ -377,6 +388,23 @@ class SemanticVectorStore:
         """
         Retrieve relevant evidence passages filtered by metadata tags and weighted by TrustTier.
         """
+        with self._lock:
+            return self._query_locked(query_text, entity_ids, region, hazard_type, date_from, date_to,
+                                      min_trust_tier, include_expired, as_of_date, limit)
+
+    def _query_locked(
+        self,
+        query_text: str,
+        entity_ids: list[str] | None,
+        region: str | None,
+        hazard_type: DisruptionEventType | None,
+        date_from: str | None,
+        date_to: str | None,
+        min_trust_tier: TrustTier | None,
+        include_expired: bool,
+        as_of_date: str | None,
+        limit: int,
+    ) -> list[EvidenceItem]:
         if not self._documents:
             return []
 
@@ -459,17 +487,23 @@ class SemanticVectorStore:
         out_dir = Path(directory)
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        metadata = [doc.model_dump(mode="json") for doc in self._documents]
-        with open(out_dir / "metadata.json", "w", encoding="utf-8") as f:
-            json.dump(
-                {"documents": metadata, "dim": self.encoder.dim, "encoder": self.encoder_backend},
-                f,
-                indent=2,
-            )
-
-        np.save(out_dir / "vectors.npy", self._vectors)
-        if self._faiss_index is not None:
-            faiss.write_index(self._faiss_index, str(out_dir / "index.faiss"))
+        with self._lock:
+            metadata = [doc.model_dump(mode="json") for doc in self._documents]
+            # Write-then-rename so a crash mid-save never leaves a truncated metadata.json, which would
+            # make the next startup fail in json.load.
+            meta_tmp = out_dir / "metadata.json.tmp"
+            with open(meta_tmp, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"documents": metadata, "dim": self.encoder.dim, "encoder": self.encoder_backend},
+                    f,
+                    indent=2,
+                )
+            vec_tmp = out_dir / "vectors.tmp.npy"
+            np.save(vec_tmp, self._vectors)
+            os.replace(vec_tmp, out_dir / "vectors.npy")
+            os.replace(meta_tmp, out_dir / "metadata.json")
+            if self._faiss_index is not None:
+                faiss.write_index(self._faiss_index, str(out_dir / "index.faiss"))
         return out_dir
 
     @classmethod

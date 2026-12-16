@@ -234,7 +234,9 @@ class DeterministicExtractor:
 
     @staticmethod
     def _count_term_matches(text_low: str, term: str) -> int:
-        pat = rf"(?<!\w){re.escape(term)}(?!\w)"
+        # Allow a plural suffix so "floods", "strikes" and "closures" count as their singular terms.
+        suffix = r"(?:s|es)?" if term[-1:].isalpha() else ""
+        pat = rf"(?<!\w){re.escape(term)}{suffix}(?!\w)"
         return len(re.findall(pat, text_low))
 
     def extract(self, quoted_document: str, signal: RawSignal) -> ExtractedEventFields:
@@ -291,7 +293,11 @@ class DeterministicExtractor:
         else:
             hour_match = re.search(r"(\d+(?:\.\d+)?)\s*[- ]*hours?", combined_low)
             day_match = re.search(r"(\d+(?:\.\d+)?)\s*[- ]*days?", combined_low)
-            if day_match:
+            # When both units appear, the first mention is the stated duration
+            # ("36-hour closure ... resumed after 2 days" is 1.5 days, not 2).
+            if day_match and hour_match and hour_match.start() < day_match.start():
+                duration = max(0.5, round(float(hour_match.group(1)) / 24.0, 2))
+            elif day_match:
                 duration = float(day_match.group(1))
             elif hour_match:
                 duration = max(0.5, round(float(hour_match.group(1)) / 24.0, 2))

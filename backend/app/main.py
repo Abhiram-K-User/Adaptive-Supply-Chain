@@ -16,8 +16,10 @@ if str(src_dir) not in sys.path:
     sys.path.insert(0, str(src_dir))
 
 from asci.llm import load_local_dotenv
+from asci.utils.net import use_system_trust_store
 
 load_local_dotenv()
+use_system_trust_store()  # live feeds behind HTTPS-inspecting proxies (e.g. Zscaler)
 
 from asci.api.main import create_app
 

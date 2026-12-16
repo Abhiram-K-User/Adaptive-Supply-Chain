@@ -1,6 +1,7 @@
 """Planted-analogue retrieval, sufficiency and citation-check comparisons."""
 from __future__ import annotations
 
+import re
 from statistics import mean
 
 from asci.benchmarks.ablations.dataset import cases, close_pipeline
@@ -20,21 +21,65 @@ def _profile(curve):
     return "prolonged" if average < .4 else "gradual" if average < .75 else "rapid"
 
 
+# Typical mean capacity during recovery for each profile, and per-document offsets so the two planted
+# analogues of a profile are not identical. Values sit well inside each profile's _profile() band.
+_PROFILE_MEAN_CAPACITY = {"prolonged": 0.25, "gradual": 0.58, "rapid": 0.86}
+_INDEX_OFFSET = (-0.04, 0.04)
+_CAPACITY_RE = re.compile(r"averaged about (\d+)% of normal capacity")
+
+# Hidden answer key: citation_id -> recovery profile. Only the scorer reads it; no document text or
+# query ever contains the profile word, so retrieval cannot match the label lexically.
+PLANTED_PROFILE: dict[str, str] = {}
+
+
 def planted_corpus(registry):
-    """Known labels are planted before retrieval and never supplied as ranking bonuses."""
+    """
+    Plant two analogues per (entity, hazard, profile). Each states its recovery as a number in plain
+    language; the profile label itself lives only in PLANTED_PROFILE. Earlier versions put
+    "{profile} recovery" in the snippet *and* appended it to one variant's query, which made that
+    variant's recall near-trivial.
+    """
     store = SemanticVectorStore(registry=registry, load_default_corpus=False)
     for entity in registry.all_entities().values():
         for hazard in (DisruptionEventType.HAZARD_PORT, DisruptionEventType.HAZARD_ROAD,
                        DisruptionEventType.PORT_CONGESTION_STRIKE):
             for profile in PROFILES:
                 for index in range(2):
-                    claim = f"{entity.name} has a {profile} recovery precedent for {hazard.value}."
-                    store.add_document(EvidenceItem(citation_id=f"CIT_PLANTED_{entity.id}_{hazard.value}_{profile.upper()}_{index}",
+                    pct = round(100 * (_PROFILE_MEAN_CAPACITY[profile] + _INDEX_OFFSET[index]))
+                    claim = (f"After a past {hazard.value} disruption, {entity.name} throughput averaged about "
+                             f"{pct}% of normal capacity during recovery.")
+                    cid = f"CIT_PLANTED_{entity.id}_{hazard.value}_{index}_{len(PLANTED_PROFILE):05d}"
+                    PLANTED_PROFILE[cid] = profile
+                    store.add_document(EvidenceItem(citation_id=cid,
                         source="Controlled planted analogue corpus", trust_tier=TrustTier.TIER_A,
                         entity_ids=[entity.id], publication_date="2026-01-01", hazard_types=[hazard],
                         snippet=claim + " Evaluate road and rail diversions against operational constraints.",
                         supported_claims=[claim]))
     return store
+
+
+def _stated_capacity(doc) -> float | None:
+    """Read the recovery level a document states in its own text (what any reader could see)."""
+    m = _CAPACITY_RE.search(doc.snippet)
+    return int(m.group(1)) / 100.0 if m else None
+
+
+def _timeseries_rerank(docs, curve, k):
+    """Order candidates by how close their stated recovery level is to the measured recovery curve."""
+    target = mean(curve) if curve else 0.35
+    def distance(doc):
+        stated = _stated_capacity(doc)
+        return abs(stated - target) if stated is not None else float("inf")
+    return sorted(docs, key=lambda d: (distance(d), d.citation_id))[:k]
+
+
+def _retained_support_rate(rows, variant):
+    """Fraction of retained claims that are truly supported (unchecked variant retains every claim)."""
+    if variant == "without_checks":
+        kept = rows
+    else:
+        kept = [r for r in rows if r["valid_citation_count"] > 0 and "UNVERIFIED_CIT_REMOVED" not in r["claim"]]
+    return mean(r["supported"] for r in kept) if kept else 0.0
 
 
 def run_retrieval_studies(config, scale):
@@ -48,15 +93,21 @@ def run_retrieval_studies(config, scale):
         for event in cases(config, scale):
             name = pipe.stage_c.registry.get(event.primary_entity_id).name
             profile = _profile(pipe.stage_c.timeseries_store.get_recovery_curve(event.primary_entity_id, event.event_type.value))
+            curve = pipe.stage_c.timeseries_store.get_recovery_curve(event.primary_entity_id, event.event_type.value)
             gold = {doc.citation_id for doc in store._documents if event.primary_entity_id in doc.entity_ids
-                    and event.event_type in doc.hazard_types and f"{profile} recovery" in doc.snippet}
+                    and event.event_type in doc.hazard_types and PLANTED_PROFILE.get(doc.citation_id) == profile}
             if not gold:
                 raise ValueError(f"Unplanted query {event.primary_entity_id}")
             query = f"{name} {event.event_type.value} disruption diversion recovery"
             for variant in ("text_only", "graph_aware", "graph_timeseries"):
                 kwargs = {} if variant == "text_only" else {"entity_ids": [event.primary_entity_id], "hazard_type": event.event_type}
-                enriched = query if variant != "graph_timeseries" else f"{query} {profile} recovery"
-                docs = store.query(enriched, date_to=event.timestamp.date().isoformat(), limit=config.retrieval_k, **kwargs)
+                if variant == "graph_timeseries":
+                    # Same graph-filtered query, wider candidate pool, then rerank by the measured curve.
+                    pool = store.query(query, date_to=event.timestamp.date().isoformat(),
+                                       limit=config.retrieval_k * 4, **kwargs)
+                    docs = _timeseries_rerank(pool, curve, config.retrieval_k)
+                else:
+                    docs = store.query(query, date_to=event.timestamp.date().isoformat(), limit=config.retrieval_k, **kwargs)
                 ids = {doc.citation_id for doc in docs}
                 hits = len(ids & gold)
                 retrieval_rows.append({"case": event.event_id, "variant": variant, "gold_ids": sorted(gold),
@@ -72,10 +123,9 @@ def run_retrieval_studies(config, scale):
                 should_expand = config.fixed_retrievals > 1 and (variant == "fixed_retrievals" or score < config.gate_threshold)
                 final = first
                 if should_expand:
-                    curve = pipe.stage_c.timeseries_store.get_recovery_curve(event.primary_entity_id, event.event_type.value)
-                    enriched = f"{query} {_profile(curve)} recovery"
-                    final = store.query(enriched, entity_ids=[event.primary_entity_id], hazard_type=event.event_type,
-                                        date_to=event.timestamp.date().isoformat(), limit=config.retrieval_k)
+                    pool = store.query(query, entity_ids=[event.primary_entity_id], hazard_type=event.event_type,
+                                       date_to=event.timestamp.date().isoformat(), limit=config.retrieval_k * 4)
+                    final = _timeseries_rerank(pool, curve, config.retrieval_k)
                     trace.extend(["RETRIEVE_TS", "REWRITE_QUERY", "RETRIEVE_TEXT"])
                     if variant == "sufficiency_gate":
                         trace.append("GRADE")
@@ -86,7 +136,8 @@ def run_retrieval_studies(config, scale):
                                   "score": final_score, "answer_supported": int(bool(final) and final[0].citation_id in gold)})
             # Gold comes from planted supported_claims, with independent mutations.
             doc = store.get_document(sorted(gold)[0])
-            assert doc is not None
+            if not (doc is not None):
+                raise AssertionError("benchmark check failed: doc is not None")  # explicit: survives python -O
             supported = doc.supported_claims[0]
             candidates = [(supported + f" [{doc.citation_id}]", True, "supported"),
                           (f"All corridor plants have 90 days of stock. [{doc.citation_id}]", False, "wrong_claim_valid_id"),
@@ -131,7 +182,9 @@ def run_retrieval_studies(config, scale):
                                  "raw_score_ece": ece([r["answer_supported"] for r in rows], [r["score"] for r in rows])}
     claim_summary: dict[str, dict[str, float | int | str]] = {
         variant: {
-            "support_rate": mean(r["supported"] for r in claim_rows if r["variant"] == variant),
+            # Support rate of the claims each variant actually *keeps*. Averaging the ground-truth flag over
+            # all rows gave the same number for both variants, so the citation check could never show an effect.
+            "support_rate": _retained_support_rate([r for r in claim_rows if r["variant"] == variant], variant),
             "invalid_citations_retained": sum(
                 r["invalid_citation_retained"] for r in claim_rows if r["variant"] == variant
             ),

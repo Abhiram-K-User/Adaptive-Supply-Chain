@@ -5,8 +5,12 @@ Backed by SQLite (with DuckDB compatibility) and calibrated to IMF PortWatch dat
 
 from __future__ import annotations
 
+import json
 import math
 import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,6 +19,7 @@ from typing import Any
 from asci.core.registry import CanonicalEntityRegistry, EntityType, get_canonical_registry
 from asci.uskl.forecasting import (
     PortForecastResult,
+    detect_recovery_episodes,
     fit_empirical_recovery_curve,
     forecast_port_calls,
 )
@@ -46,6 +51,9 @@ class PortAnomaly:
     drop_ratio: float
 
 
+_MIN_CALIBRATION_EPISODES = 3
+
+
 class TimeSeriesStore:
     """
     Time-Series Store storing operational baselines, daily throughput observations,
@@ -61,11 +69,16 @@ class TimeSeriesStore:
         self.registry = registry or get_canonical_registry()
         self._conn = sqlite3.connect(self.db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
+        # The connection is shared across FastAPI worker threads; without a lock concurrent requests
+        # interleave transactions ("cannot start a transaction within a transaction", cursor reuse).
+        self._lock = threading.RLock()
         self._init_db()
         self._seed_baselines()
 
-    def _get_connection(self) -> sqlite3.Connection:
-        return self._conn
+    @contextmanager
+    def _get_connection(self) -> Iterator[sqlite3.Connection]:
+        with self._lock, self._conn:
+            yield self._conn
 
     def _init_db(self) -> None:
         with self._get_connection() as conn:
@@ -102,6 +115,34 @@ class TimeSeriesStore:
                     source TEXT NOT NULL,
                     teu_source TEXT,
                     PRIMARY KEY (entity_id, obs_date)
+                )
+                """
+            )
+            # Measured drop-and-recovery episodes from the full PortWatch history, and where each port's
+            # baseline/curve came from (so UI and papers can state provenance).
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS recovery_episodes (
+                    entity_id TEXT NOT NULL,
+                    start_date TEXT NOT NULL,
+                    baseline_calls REAL NOT NULL,
+                    curve_json TEXT NOT NULL,
+                    PRIMARY KEY (entity_id, start_date)
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS calibration_meta (
+                    entity_id TEXT PRIMARY KEY,
+                    baseline_calls REAL,
+                    baseline_std REAL,
+                    baseline_window_start TEXT,
+                    baseline_window_end TEXT,
+                    history_days INTEGER NOT NULL,
+                    episode_count INTEGER NOT NULL,
+                    curve_source TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
                 )
                 """
             )
@@ -254,7 +295,6 @@ class TimeSeriesStore:
     ) -> dict[str, Any]:
         """Return empirical PortWatch drop-recovery episodes + residual CV, falling back to priors."""
         obs = self.query_recent_series(entity_id, window_days=window_days)
-        mean_curve, episodes = fit_empirical_recovery_curve(obs)
         fc = forecast_port_calls(entity_id, obs, horizon_days=7)
         if obs:
             mean_calls = sum(o.vessel_calls for o in obs) / len(obs)
@@ -262,6 +302,18 @@ class TimeSeriesStore:
         else:
             residual_cv = 0.15
 
+        # Prefer episodes measured over the full PortWatch history (calibrate_from_history).
+        if hazard_type == "HAZARD_PORT":
+            measured = self.get_recovery_episodes(entity_id)
+            if len(measured) >= _MIN_CALIBRATION_EPISODES:
+                return {
+                    "curve": self.get_recovery_curve(entity_id, hazard_type),
+                    "episodes": [list(e["curve"]) for e in measured],
+                    "residual_cv": residual_cv,
+                    "source": "portwatch_history_episodes",
+                }
+
+        mean_curve, episodes = fit_empirical_recovery_curve(obs)
         prior_curve = self.get_recovery_curve(entity_id, hazard_type)
         if mean_curve:
             return {
@@ -277,13 +329,107 @@ class TimeSeriesStore:
             "source": "calibrated_prior",
         }
 
+    def get_recovery_episodes(self, entity_id: str) -> list[dict[str, Any]]:
+        """Measured drop-and-recovery episodes for a port, oldest first."""
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                "SELECT start_date, baseline_calls, curve_json FROM recovery_episodes "
+                "WHERE entity_id = ? ORDER BY start_date ASC",
+                (entity_id,),
+            ).fetchall()
+        return [{"start_date": r["start_date"], "baseline_calls": float(r["baseline_calls"]),
+                 "curve": json.loads(r["curve_json"])} for r in rows]
+
+    def get_calibration_status(self) -> list[dict[str, Any]]:
+        """Provenance of every calibrated port baseline and recovery curve."""
+        with self._get_connection() as conn:
+            rows = conn.execute("SELECT * FROM calibration_meta ORDER BY entity_id ASC").fetchall()
+        return [dict(r) for r in rows]
+
+    def calibrate_from_history(
+        self,
+        observations: list[PortObservation],
+        baseline_window_days: int = 365,
+    ) -> dict[str, Any]:
+        """
+        Replace seeded baselines and recovery curves with values measured from a long PortWatch history.
+
+        - Baseline: mean and std of daily vessel calls over the last `baseline_window_days` of history.
+        - Recovery curve (HAZARD_PORT): mean trajectory of every sustained drop found by
+          `detect_recovery_episodes`, used only when a port has >= _MIN_CALIBRATION_EPISODES of them;
+          sparser ports keep their prior curve and say so in calibration_meta.
+        History rows are inserted without overwriting newer live or realised-outcome rows.
+        """
+        by_port: dict[str, list[PortObservation]] = {}
+        for obs in observations:
+            if self.registry.validate_id(obs.entity_id):
+                by_port.setdefault(obs.entity_id, []).append(obs)
+        now = datetime.now(UTC).isoformat()
+        summary: dict[str, Any] = {"ports": {}, "updated_at": now}
+
+        with self._get_connection() as conn:
+            conn.executemany(
+                "INSERT OR IGNORE INTO daily_port_observations "
+                "(entity_id, obs_date, vessel_calls, teu_volume, source, teu_source) VALUES (?, ?, ?, NULL, ?, NULL)",
+                [(o.entity_id, o.obs_date, o.vessel_calls, o.source) for o in observations
+                 if self.registry.validate_id(o.entity_id)],
+            )
+            for entity_id, series in by_port.items():
+                series.sort(key=lambda o: o.obs_date)
+                recent = [o.vessel_calls for o in series[-baseline_window_days:]]
+                mean_calls = sum(recent) / len(recent)
+                std_calls = (sum((c - mean_calls) ** 2 for c in recent) / len(recent)) ** 0.5
+                updated = conn.execute(
+                    "UPDATE port_baselines SET daily_vessel_calls = ?, anomaly_std_threshold = ? WHERE entity_id = ?",
+                    (round(mean_calls, 3), round(max(0.35, std_calls), 3), entity_id),
+                ).rowcount
+                if not updated:
+                    conn.execute(
+                        "INSERT INTO port_baselines (entity_id, daily_vessel_calls, daily_teu_capacity, "
+                        "avg_dwell_time_days, anomaly_std_threshold) VALUES (?, ?, ?, ?, ?)",
+                        (entity_id, round(mean_calls, 3),
+                         float(self.registry.get(entity_id).capacity_teu_per_day or 3000.0), 2.0,
+                         round(max(0.35, std_calls), 3)),
+                    )
+
+                episodes = detect_recovery_episodes(series)
+                conn.execute("DELETE FROM recovery_episodes WHERE entity_id = ?", (entity_id,))
+                conn.executemany(
+                    "INSERT INTO recovery_episodes (entity_id, start_date, baseline_calls, curve_json) VALUES (?, ?, ?, ?)",
+                    [(entity_id, e["start_date"], e["baseline_calls"], json.dumps(e["curve"])) for e in episodes],
+                )
+                if len(episodes) >= _MIN_CALIBRATION_EPISODES:
+                    horizon = len(episodes[0]["curve"])
+                    mean_curve = [round(sum(e["curve"][d] for e in episodes) / len(episodes), 4) for d in range(horizon)]
+                    conn.execute("DELETE FROM recovery_curves WHERE entity_id = ? AND hazard_type = 'HAZARD_PORT'",
+                                 (entity_id,))
+                    conn.executemany(
+                        "INSERT INTO recovery_curves (entity_id, hazard_type, day_offset, capacity_multiplier) "
+                        "VALUES (?, 'HAZARD_PORT', ?, ?)",
+                        [(entity_id, d + 1, m) for d, m in enumerate(mean_curve)],
+                    )
+                    curve_source = "portwatch_history_episodes"
+                else:
+                    curve_source = "prior_insufficient_episodes"
+                conn.execute(
+                    "INSERT OR REPLACE INTO calibration_meta VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (entity_id, round(mean_calls, 3), round(std_calls, 3),
+                     series[-len(recent)].obs_date, series[-1].obs_date, len(series), len(episodes), curve_source, now),
+                )
+                summary["ports"][entity_id] = {
+                    "baseline_calls": round(mean_calls, 2), "history_days": len(series),
+                    "episodes": len(episodes), "curve_source": curve_source,
+                }
+            conn.commit()
+        return summary
+
     def record_realized_outcome(
         self,
         entity_id: str,
         hazard_type: str,
         day_offset: int,
         observed_teu: float,
-        vessel_calls: float = 0.0,
+        vessel_calls: float | None = None,
         obs_date: str = "",
     ) -> dict[str, Any]:
         """
@@ -321,16 +467,31 @@ class TimeSeriesStore:
                 (entity_id, hazard_type, day_offset, blended_mult),
             )
 
-            # Record daily port observation
+            # Record the daily observation. A TEU-only outcome must not invent a vessel-call count:
+            # previously vessel_calls defaulted to 0 and INSERT OR REPLACE overwrote that day's real
+            # PortWatch calls with 0, which read as a total port collapse.
             eff_date = obs_date or datetime.now(UTC).strftime("%Y-%m-%d")
-            conn.execute(
-                """
-                INSERT OR REPLACE INTO daily_port_observations (
-                    entity_id, obs_date, vessel_calls, teu_volume, source, teu_source
-                ) VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                (entity_id, eff_date, vessel_calls, observed_teu, "REALIZED_OUTCOME_FEEDBACK_L1", "REALIZED_OUTCOME_FEEDBACK_L1"),
-            )
+            src = "REALIZED_OUTCOME_FEEDBACK_L1"
+            if vessel_calls is not None:
+                conn.execute(
+                    """
+                    INSERT INTO daily_port_observations (
+                        entity_id, obs_date, vessel_calls, teu_volume, source, teu_source
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(entity_id, obs_date) DO UPDATE SET
+                        vessel_calls = excluded.vessel_calls,
+                        teu_volume = excluded.teu_volume,
+                        source = excluded.source,
+                        teu_source = excluded.teu_source
+                    """,
+                    (entity_id, eff_date, vessel_calls, observed_teu, src, src),
+                )
+            else:
+                # Attach the measured TEU to an existing day's row; never create a calls row from nothing.
+                conn.execute(
+                    "UPDATE daily_port_observations SET teu_volume = ?, teu_source = ? WHERE entity_id = ? AND obs_date = ?",
+                    (observed_teu, src, entity_id, eff_date),
+                )
             conn.commit()
 
         return {

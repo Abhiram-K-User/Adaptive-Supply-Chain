@@ -146,7 +146,8 @@ def run_compound(
         states.append(state)
         contexts.append(state.graph_context)
     base = states[0]
-    assert base.event is not None
+    if not (base.event is not None):
+        raise AssertionError("benchmark check failed: base.event is not None")  # explicit: survives python -O
     nodes: dict[str, float] = {}
     edges: dict[str, float] = {}
     for ctx in contexts:

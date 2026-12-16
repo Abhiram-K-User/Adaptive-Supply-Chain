@@ -218,7 +218,7 @@ class StageBCorridorRisk:
         total_corridor_capacity = sum(
             float(e.capacity_teu_per_day or 0.0) for e in ports
         ) or 1.0
-        total_plant_demand = sum(float(e.daily_demand_teu or 500.0) for e in plants) or 1.0
+        total_plant_demand = sum(float(e.daily_demand_teu if e.daily_demand_teu is not None else 500.0) for e in plants) or 1.0
 
         path_metrics: list[PathRiskMetric] = []
         line_stop_metrics: list[LineStopMetric] = []
@@ -227,9 +227,9 @@ class StageBCorridorRisk:
 
         for plant_id in plant_ids:
             plant_entity = self.registry.get(plant_id)
-            days_of_cover = plant_entity.days_of_cover or 4.0
-            demand_dep = (plant_entity.daily_demand_teu or 500.0) / total_plant_demand
-            plant_demand = float(plant_entity.daily_demand_teu or 500.0)
+            days_of_cover = (plant_entity.days_of_cover if plant_entity.days_of_cover is not None else 4.0)
+            demand_dep = (plant_entity.daily_demand_teu if plant_entity.daily_demand_teu is not None else 500.0) / total_plant_demand
+            plant_demand = float(plant_entity.daily_demand_teu if plant_entity.daily_demand_teu is not None else 500.0)
 
             candidate_plant_paths: list[
                 tuple[str, list[str], float, float, float, float]

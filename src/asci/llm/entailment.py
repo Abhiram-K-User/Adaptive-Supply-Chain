@@ -28,6 +28,15 @@ _CIT_ID_RE = re.compile(r"\[(CIT_[A-Z0-9_]+)\]|\b(CIT_[A-Z0-9_]+)\b")
 _CIT_STRIP_RE = re.compile(r"\s*\[(?:CIT_[A-Z0-9_]+|UNVERIFIED_CIT_REMOVED)\]")
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z\[])")
 _WORD_RE = re.compile(r"[a-z0-9]+(?:\.[0-9]+)?")
+_THOUSANDS_RE = re.compile(r"(?<=\d),(?=\d{3}\b)")
+_TRAILING_ZERO_RE = re.compile(r"\b(\d+)\.0+\b")
+# Upper bound on premise sentences scored per claim (keeps NLI latency bounded on long evidence sets).
+_MAX_PREMISE_SENTENCES = 64
+
+
+def _normalize_numbers(text: str) -> str:
+    """Canonicalise numerals so '1,234.0' and '1234' compare equal in the lexical gate."""
+    return _TRAILING_ZERO_RE.sub(r"\1", _THOUSANDS_RE.sub("", text))
 
 _STOPWORDS = frozenset(
     {
@@ -100,7 +109,8 @@ class NLIEntailmentVerifier:
         enable_neural: bool | None = None,
         entailment_threshold: float = 0.45,
     ) -> None:
-        self.model_name = model_name or DEFAULT_NLI_MODEL
+        # Read env at construction (not import) so values loaded later from `.env` take effect.
+        self.model_name = model_name or os.environ.get("ASCI_NLI_MODEL") or DEFAULT_NLI_MODEL
         self.device = _resolve_device(device)
         self.entailment_threshold = entailment_threshold
         self._model: Any | None = None
@@ -152,9 +162,10 @@ class NLIEntailmentVerifier:
         for sent in decompose_claims([premise]):
             if sent != premise:
                 candidates.append(sent)
-        # Keep batch compact: full premise + up to 12 atomic premise sentences
-        pairs = [(cand, hypothesis) for cand in candidates[:13]]
-        raw_rows = self._model.predict(pairs, show_progress_bar=False)
+        # The full premise is truncated by the model's 512-token window, so every atomic sentence
+        # must be scored individually; a 12-sentence cap silently dropped later premise facts.
+        pairs = [(cand, hypothesis) for cand in candidates[: _MAX_PREMISE_SENTENCES + 1]]
+        raw_rows = self._model.predict(pairs, show_progress_bar=False, batch_size=32)
         c_i, e_i, n_i = self._label_idx
         best_probs = (0.0, 0.0, 1.0)
         max_con = 0.0
@@ -169,8 +180,8 @@ class NLIEntailmentVerifier:
 
     @staticmethod
     def _score_lexical_fallback(premise: str, hypothesis: str) -> tuple[float, float, float]:
-        prem_low = premise.lower()
-        hyp_low = hypothesis.lower()
+        prem_low = _normalize_numbers(premise.lower())
+        hyp_low = _normalize_numbers(hypothesis.lower())
 
         prem_tokens = set(_WORD_RE.findall(prem_low))
         hyp_tokens = set(_WORD_RE.findall(hyp_low))
@@ -219,6 +230,10 @@ class NLIEntailmentVerifier:
             )
 
         premise_parts: list[str] = []
+        # Solver facts first: they are the authoritative source for plan numbers and must not be
+        # the part that falls off the end of a truncated premise.
+        if solver_facts_text.strip():
+            premise_parts.append(solver_facts_text.strip())
         target_docs = (
             [evidence_by_id[cid] for cid in cited_ids]
             if cited_ids
@@ -228,8 +243,6 @@ class NLIEntailmentVerifier:
             premise_parts.append(doc.snippet)
             if doc.supported_claims:
                 premise_parts.extend(doc.supported_claims)
-        if solver_facts_text.strip():
-            premise_parts.append(solver_facts_text.strip())
 
         premise = " ".join(premise_parts).strip()
         if not premise or not clean_hypothesis:

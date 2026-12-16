@@ -46,6 +46,16 @@ _LEGACY_PORTID_TO_ID: dict[str, str] = {
 }
 
 
+def portid_map(registry: CanonicalEntityRegistry) -> dict[str, str]:
+    """PortWatch portid -> canonical entity id, from registry metadata or the legacy name table."""
+    mapped = {
+        str(e.metadata["portwatch_id"]): e.id
+        for e in registry.all_entities().values()
+        if e.metadata.get("portwatch_id")
+    }
+    return mapped or dict(_LEGACY_PORTID_TO_ID)
+
+
 class PortWatchAnomalyDetector:
     """Detects significant AIS vessel arrival drops relative to baseline port norms."""
 
@@ -101,12 +111,7 @@ class PortWatchAnomalyDetector:
 
     def _portid_map(self) -> dict[str, str]:
         """PortWatch portid -> canonical entity id, from registry metadata or the legacy name table."""
-        mapped = {
-            str(e.metadata["portwatch_id"]): e.id
-            for e in self.registry.all_entities().values()
-            if e.metadata.get("portwatch_id")
-        }
-        return mapped or dict(_LEGACY_PORTID_TO_ID)
+        return portid_map(self.registry)
 
     def _fetch_live_arcgis_observations(self) -> list[PortObservation]:
         """Live IMF PortWatch ArcGIS query for every registry port with a PortWatch id."""

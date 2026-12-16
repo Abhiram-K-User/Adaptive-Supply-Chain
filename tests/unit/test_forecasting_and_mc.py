@@ -44,6 +44,7 @@ def test_holt_winters_conformal_and_sparse_fallback():
     obs_35 = _make_seasonal_series(days=35)
     res = forecast_port_calls("PORT_CHENNAI", obs_35, horizon_days=7)
     assert res.method == "seasonal_holt_winters_conformal"
+    assert res.coverage_guaranteed is True and res.calibration_size >= 9
     assert res.seasonal_period == 7
     assert res.observation_count == 35
     assert len(res.points) == 7
@@ -53,7 +54,9 @@ def test_holt_winters_conformal_and_sparse_fallback():
 
     obs_short = _make_seasonal_series(days=8)
     res_short = forecast_port_calls("PORT_CHENNAI", obs_short, horizon_days=5)
-    assert res_short.method == "ewma_conformal"
+    # 7 residuals < 9 needed for a 90% split-conformal quantile: honest residual interval, no guarantee.
+    assert res_short.method == "ewma_residual_interval"
+    assert res_short.coverage_guaranteed is False
     assert len(res_short.points) == 5
 
     res_sparse = forecast_port_calls("PORT_CHENNAI", obs_short[:3], horizon_days=7)
