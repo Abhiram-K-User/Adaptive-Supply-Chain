@@ -14,8 +14,14 @@ import random
 import time
 from datetime import UTC, datetime
 
-import torch
-import torch.nn as nn
+try:
+    import torch
+    import torch.nn as nn
+    HAS_TORCH = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    HAS_TORCH = False
 
 from asci.core.contracts import OperatorResult, PipelineConfig
 from asci.core.registry import CanonicalEntityRegistry, EntityType, get_canonical_registry
@@ -27,13 +33,18 @@ _GNN_CACHE: dict[tuple[int, int, int], CorridorPropagationGNN] = {}
 
 
 def _resolve_gnn_device() -> str:
+    if not HAS_TORCH:
+        return "cpu"
     env_dev = (os.environ.get("ASCI_DEVICE") or "auto").strip().lower()
     if env_dev != "auto":
         return env_dev
     return "cuda" if torch.cuda.is_available() else "cpu"
 
 
-class CorridorPropagationGNN(nn.Module):
+_ModuleBase = nn.Module if HAS_TORCH else object  # type: ignore[misc]
+
+
+class CorridorPropagationGNN(_ModuleBase):
     """
     2-layer directed edge-conditioned Graph Attention / Message-Passing network.
 
@@ -42,6 +53,8 @@ class CorridorPropagationGNN(nn.Module):
     """
 
     def __init__(self, node_dim: int = 8, edge_dim: int = 4, hidden_dim: int = 24) -> None:
+        if not HAS_TORCH:
+            raise RuntimeError("PyTorch is required for CorridorPropagationGNN.")
         super().__init__()
         self.encoder = nn.Sequential(
             nn.Linear(node_dim, hidden_dim),
@@ -254,6 +267,8 @@ def propagate_graph_context_tier3_gnn(
         base_edge_multipliers=base_edge_multipliers,
         decay_gamma=decay_gamma,
     )
+    if not HAS_TORCH:
+        return t2_nodes, t2_edges, t2_delays, impacted_nodes, loads_teu, ratios
 
     model = _get_or_train_gnn_for_graph(graph_store, registry, seed=seed)
     device = next(model.parameters()).device

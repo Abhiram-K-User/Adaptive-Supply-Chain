@@ -17,8 +17,15 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import torch
-import torch.nn as nn
+
+try:
+    import torch
+    import torch.nn as nn
+    HAS_TORCH = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    HAS_TORCH = False
 
 from asci.core.contracts import PipelineConfig
 from asci.core.state import (
@@ -103,14 +110,16 @@ def _compute_binary_auroc(labels: np.ndarray, scores: np.ndarray) -> float:
 
 def calibrate_policy_temperature(
     policy: MaskedMLPPolicy,
-    x_val: torch.Tensor,
-    m_val: torch.Tensor,
-    y_val: torch.Tensor,
+    x_val: Any,
+    m_val: Any,
+    y_val: Any,
 ) -> float:
     """
     Post-hoc validation temperature scaling minimizing (ECE, NLL) while
     preserving argmax ordering and strict zero mask violations.
     """
+    if not HAS_TORCH:
+        raise RuntimeError("PyTorch is required for policy temperature calibration.")
     if x_val.size(0) == 0:
         return 1.0
     policy.eval()
@@ -145,7 +154,9 @@ def _split_samples_by_episode(
 
 def _samples_to_tensors(
     samples: list[OracleSample],
-) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+) -> tuple[Any, Any, Any, Any, Any]:
+    if not HAS_TORCH:
+        raise RuntimeError("PyTorch is required for tensor conversion.")
     features = torch.tensor([s.features for s in samples], dtype=torch.float32)
     masks = torch.tensor([s.action_mask for s in samples], dtype=torch.bool)
     targets = torch.tensor([s.oracle_action_idx for s in samples], dtype=torch.long)
@@ -167,6 +178,8 @@ def train_masked_mlp_controller(
     Generate oracle trajectories and train `MaskedMLPPolicy` with masked cross-entropy
     + regret-weighted optimization.
     """
+    if not HAS_TORCH:
+        raise RuntimeError("PyTorch is required for training MaskedMLPPolicy.")
     torch.manual_seed(seed)
     np.random.seed(seed)
 

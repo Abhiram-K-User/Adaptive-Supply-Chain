@@ -12,8 +12,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import torch
-import torch.nn as nn
+try:
+    import torch
+    import torch.nn as nn
+    HAS_TORCH = True
+except ImportError:
+    torch = None  # type: ignore[assignment]
+    nn = None  # type: ignore[assignment]
+    HAS_TORCH = False
 
 from asci.core.contracts import PipelineConfig
 from asci.core.state import OperatorType, PipelineState, TrustTier
@@ -192,7 +198,10 @@ def compute_action_mask(
     return mask
 
 
-class MaskedMLPPolicy(nn.Module):
+_ModuleBase = nn.Module if HAS_TORCH else object  # type: ignore[misc]
+
+
+class MaskedMLPPolicy(_ModuleBase):
     """
     Masked 2-hidden-layer MLP policy network for Agentic-RAG Stage C control.
 
@@ -206,6 +215,11 @@ class MaskedMLPPolicy(nn.Module):
         hidden_dim_2: int = 32,
         num_actions: int = NUM_ACTIONS,
     ) -> None:
+        if not HAS_TORCH:
+            raise RuntimeError(
+                "PyTorch is not installed in the current environment. "
+                "Use controller_mode='rule_router' or install torch."
+            )
         super().__init__()
         self.input_dim = input_dim
         self.hidden_dim_1 = hidden_dim_1
@@ -295,6 +309,11 @@ class MaskedMLPPolicy(nn.Module):
         map_location: str = "cpu",
     ) -> tuple[MaskedMLPPolicy, dict[str, Any]]:
         """Load a saved policy checkpoint on CPU/target device."""
+        if not HAS_TORCH:
+            raise RuntimeError(
+                "PyTorch is not installed in the current environment. "
+                "Cannot load PyTorch checkpoint without torch."
+            )
         payload = torch.load(Path(path), map_location=map_location, weights_only=True)
         policy = cls(
             input_dim=int(payload["input_dim"]),

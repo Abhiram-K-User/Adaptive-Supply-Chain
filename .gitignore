@@ -65,6 +65,9 @@ local_data/
 node_modules/
 frontend/dist/
 
-
 # Generated benchmark reports and rehearsal screenshots
 artifacts/
+
+# Report generation temp artifacts
+scripts/.mplconfig/
+scripts/.report_assets/
