@@ -121,7 +121,10 @@ export interface RouteOption {
   cost_usd_per_teu: number;
   status: "CLEAR" | "WATCH" | "DISRUPTED" | "SEVERE";
   worst_severity: number;
+  /** 0..1 chance at least one on-route disruption bites (endpoints excluded). */
+  disruption_exposure?: number;
   disruptions: RouteDisruption[];
+  recommended?: boolean;
 }
 
 export interface RoutesResponse {
@@ -129,6 +132,9 @@ export interface RoutesResponse {
   destination: { id: string; name: string; region: string; type: string };
   route_count: number;
   routes: RouteOption[];
+  recommendation?: { index: number; reason: string } | null;
+  /** Disruptions at the source or destination: they affect every route equally. */
+  endpoint_disruptions?: RouteDisruption[];
   feeds_last_polled_at: string | null;
   basis: string;
 }
@@ -152,6 +158,8 @@ export interface PortForecast {
   seasonal_period: number;
   residual_std: number;
   conformal_q90: number;
+  calibration_size?: number;
+  coverage_guaranteed?: boolean;
   points: PortForecastPoint[];
 }
 

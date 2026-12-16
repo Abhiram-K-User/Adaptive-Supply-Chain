@@ -382,7 +382,7 @@ export function RiskView({
                           type="button"
                           onClick={() => onSelectEventAndPlan(ev.event_id)}
                           disabled={busy}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#1B1B18] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+                          className="inline-flex items-center gap-1 rounded-lg bg-ink-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800 transition disabled:opacity-50 dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
                         >
                           {busy && isSelected ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -632,7 +632,7 @@ export function RiskView({
               type="button"
               onClick={onIngestAndPlan}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-700 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink-primary hover:bg-slate-800 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Ingest Signal &amp; Run Optimization</span>

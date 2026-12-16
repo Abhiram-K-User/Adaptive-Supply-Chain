@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BookOpen, Search, ShieldCheck, TrendingUp, Calendar, Hash } from "lucide-react";
 import { asciApi } from "../api/client";
 import type {
@@ -26,14 +26,19 @@ export function EvidenceView({ sessionEvidence }: EvidenceViewProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the most recently clicked citation may write its detail (clicks can resolve out of order).
+  const detailRequestRef = useRef(0);
   const handleSelectCitation = (id: string) => {
+    const requestId = ++detailRequestRef.current;
+    const isLatest = () => requestId === detailRequestRef.current;
     setSelectedCitationId(id);
+    setEvidenceDetail(null);
     setDetailLoading(true);
     asciApi
       .getEvidenceDetail(id)
-      .then((detail) => setEvidenceDetail(detail))
-      .catch(() => setEvidenceDetail(null))
-      .finally(() => setDetailLoading(false));
+      .then((detail) => isLatest() && setEvidenceDetail(detail))
+      .catch(() => isLatest() && setEvidenceDetail(null))
+      .finally(() => isLatest() && setDetailLoading(false));
   };
 
   const runSearch = async (e: React.FormEvent) => {
@@ -112,7 +117,7 @@ export function EvidenceView({ sessionEvidence }: EvidenceViewProps) {
             <button
               type="submit"
               disabled={loading}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-ink-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
             >
               <Search className="h-3.5 w-3.5" />
               <span>{loading ? "Searching..." : "Vector Query"}</span>

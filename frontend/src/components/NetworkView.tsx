@@ -164,15 +164,16 @@ export function NetworkView({
             </div>
           </div>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="chip border-olive-200 bg-olive-50 text-olive-700">
+            <span className="h-1.5 w-1.5 rounded-full bg-olive-500" />
             OSMnx Calibrated
           </span>
         </div>
 
         {/* Map Container */}
-        <div className="p-3">
+        <div>
           <CorridorMap
+            embedded
             entities={entities}
             baseEdges={baseEdges}
             planNodes={planNodes}

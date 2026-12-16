@@ -19,6 +19,27 @@ import type {
   DisruptionEvent,
   NetworkEdgeSummary,
 } from "../types/asci";
+import { brand, ink, mode, reference, status } from "../theme";
+
+/** Map roles. Node type = ink tones; status = amber / coral / green (always with the legend);
+ * flows = the same road / rail identities used by every chart. */
+const MAP: Record<string, string> = {
+  port: ink.primary,
+  plant: "#475569",
+  icd: reference,
+  other: "#9CA3AF",
+  label: ink.primary,
+  halo: "#FFFFFF",
+  idleEdge: "#9CA3AF",
+  road: mode.ROAD,
+  rail: mode.RAIL,
+  restricted: status.warning,
+  restrictedRing: "#FEF3C7",
+  disrupted: brand.coral,
+  disruptedRing: brand.coralSoft,
+  mitigated: status.good,
+  mitigatedRing: brand.greenSoft,
+};
 
 interface CorridorMapProps {
   entities: CanonicalEntity[];
@@ -27,6 +48,8 @@ interface CorridorMapProps {
   planEdges: CytoscapeEdge[];
   events?: DisruptionEvent[];
   onSelectNode?: (nodeId: string) => void;
+  /** Render flush inside a parent card (no own border / radius / shadow). */
+  embedded?: boolean;
 }
 
 interface InspectedElement {
@@ -48,6 +71,7 @@ export function CorridorMap({
   planEdges,
   events = [],
   onSelectNode,
+  embedded = false,
 }: CorridorMapProps) {
   const leafletContainerRef = useRef<HTMLDivElement | null>(null);
   const leafletMapRef = useRef<L.Map | null>(null);
@@ -60,6 +84,10 @@ export function CorridorMap({
   onSelectNodeRef.current = onSelectNode;
 
   const [viewMode, setViewMode] = useState<ViewMode>("india_map");
+  const didInitialFitRef = useRef(false);
+  // Bounds of the automatic framing; re-applied on resize until the user pans or zooms.
+  const autoFitBoundsRef = useRef<L.LatLngBounds | null>(null);
+  const userMovedMapRef = useRef(false);
   const [tileStyle, setTileStyle] = useState<TileStyle>("dark");
   const [activeOnly, setActiveOnly] = useState(true);
   const [disruptedOnly, setDisruptedOnly] = useState(false);
@@ -229,6 +257,9 @@ export function CorridorMap({
         leafletMapRef.current = null;
         baseLayerGroupRef.current = null;
         overlayGroupRef.current = null;
+        didInitialFitRef.current = false;
+        autoFitBoundsRef.current = null;
+        userMovedMapRef.current = false;
       }
       return;
     }
@@ -241,6 +272,9 @@ export function CorridorMap({
         center: [21.5, 78.5],
         zoom: 5,
         minZoom: 4,
+        // Fractional zoom so fitBounds frames India tightly instead of snapping out to zoom 4.
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
         maxZoom: 14,
         zoomControl: true,
         attributionControl: true,
@@ -248,6 +282,21 @@ export function CorridorMap({
 
       const baseGroup = L.layerGroup().addTo(map);
       const layerGroup = L.layerGroup().addTo(map);
+      // Leaflet caches its container size; keep it in sync with responsive layout changes.
+      const resizeObserver = new ResizeObserver(() => {
+        map.invalidateSize();
+        if (autoFitBoundsRef.current && !userMovedMapRef.current) {
+          map.fitBounds(autoFitBoundsRef.current, { animate: false });
+        }
+      });
+      resizeObserver.observe(container);
+      map.on("dragstart", () => {
+        userMovedMapRef.current = true;
+      });
+      container.addEventListener("wheel", () => {
+        userMovedMapRef.current = true;
+      }, { passive: true });
+      map.on("unload", () => resizeObserver.disconnect());
       leafletMapRef.current = map;
       baseLayerGroupRef.current = baseGroup;
       overlayGroupRef.current = layerGroup;
@@ -302,18 +351,18 @@ export function CorridorMap({
       const isRail = String(edge.data.mode || "").toUpperCase().includes("RAIL");
       const disrupted = Number(edge.data.capacity_multiplier ?? 1) < 0.99;
 
-      let color = "#6B665A";
+      let color = MAP.idleEdge;
       let weight = 1.3;
       let opacity = 0.42;
       let dashArray: string | undefined = undefined;
 
       if (flow > 0) {
-        color = isRail ? "#A87545" : "#2F5F8A";
+        color = isRail ? MAP.rail : MAP.road;
         weight = Math.min(7, Math.max(2.8, 2.2 + flow / 700));
         opacity = 0.92;
         dashArray = isRail ? "7 5" : undefined;
       } else if (disrupted) {
-        color = "#B7811A";
+        color = MAP.restricted;
         weight = 2.0;
         opacity = 0.72;
         dashArray = "4 4";
@@ -359,36 +408,36 @@ export function CorridorMap({
     // Draw nodes on top
     for (const node of filteredNodes) {
       const d = node.data;
-      let fill = "#7C776A";
+      let fill = MAP.other;
       let radius = 4.5;
-      let stroke = "#FBFAF6";
+      let stroke = MAP.halo;
       let strokeWeight = 1.5;
 
       if (d.entity_type === "PORT") {
-        fill = "#2F5F8A";
+        fill = MAP.port;
         radius = 7.5;
       } else if (d.entity_type === "PLANT") {
-        fill = "#2F7A4D";
+        fill = MAP.plant;
         radius = 6.5;
       } else if (d.entity_type === "ICD" || d.entity_type === "CFS") {
-        fill = "#8A5A2B";
+        fill = MAP.icd;
         radius = 5.5;
       }
 
       if (d.status === "RESTRICTED") {
-        fill = "#B7811A";
+        fill = MAP.restricted;
         radius = 9;
-        stroke = "#F6EBCF";
+        stroke = MAP.restrictedRing;
         strokeWeight = 2.5;
       } else if (d.status === "DISRUPTED") {
-        fill = "#B4432E";
+        fill = MAP.disrupted;
         radius = 10.5;
-        stroke = "#F6E3DC";
+        stroke = MAP.disruptedRing;
         strokeWeight = 3;
       } else if (d.status === "MITIGATED") {
-        fill = "#2F7A4D";
+        fill = MAP.mitigated;
         radius = 9;
-        stroke = "#E0EEDF";
+        stroke = MAP.mitigatedRing;
         strokeWeight = 2.5;
       }
 
@@ -447,11 +496,14 @@ export function CorridorMap({
       marker.addTo(group);
     }
 
-    if (filteredNodes.length > 0 && !hasFlows) {
+    // Frame the network on first draw (and whenever there are no flows to keep in view).
+    if (filteredNodes.length > 0 && (!hasFlows || !didInitialFitRef.current)) {
       const bounds = L.latLngBounds(
         filteredNodes.map((n) => [n.data.lat, n.data.lon] as [number, number])
       );
-      map.fitBounds(bounds.pad(0.14));
+      autoFitBoundsRef.current = bounds.pad(0.08);
+      map.fitBounds(autoFitBoundsRef.current, { animate: false });
+      didInitialFitRef.current = true;
     }
   }, [viewMode, filteredNodes, filteredEdges, nodeLookup, entityById, hasFlows]);
 
@@ -512,68 +564,68 @@ export function CorridorMap({
           selector: "node",
           style: {
             label: "data(shortLabel)",
-            color: "#1B1B18",
+            color: MAP.label,
             "font-size": 9,
             "font-weight": 600,
             "text-valign": "bottom",
             "text-margin-y": 4,
             "text-outline-width": 2,
-            "text-outline-color": "#FBFAF6",
+            "text-outline-color": MAP.halo,
             width: 14,
             height: 14,
-            "background-color": "#7C776A",
+            "background-color": MAP.other,
             "border-width": 1.5,
-            "border-color": "#FBFAF6",
+            "border-color": MAP.halo,
           },
         },
         {
           selector: 'node[entity_type="PORT"]',
-          style: { "background-color": "#2F5F8A", width: 20, height: 20, shape: "diamond" },
+          style: { "background-color": MAP.port, width: 20, height: 20, shape: "diamond" },
         },
         {
           selector: 'node[entity_type="PLANT"]',
-          style: { "background-color": "#2F7A4D", width: 17, height: 17 },
+          style: { "background-color": MAP.plant, width: 17, height: 17 },
         },
         {
           selector: 'node[entity_type="ICD"], node[entity_type="CFS"]',
-          style: { "background-color": "#8A5A2B", width: 13, height: 13 },
+          style: { "background-color": MAP.icd, width: 13, height: 13 },
         },
         {
           selector: 'node[status="RESTRICTED"]',
           style: {
-            "background-color": "#B7811A",
+            "background-color": MAP.restricted,
             width: 24,
             height: 24,
             "border-width": 2.5,
-            "border-color": "#F6EBCF",
+            "border-color": MAP.restrictedRing,
           },
         },
         {
           selector: 'node[status="DISRUPTED"]',
           style: {
-            "background-color": "#B4432E",
+            "background-color": MAP.disrupted,
             width: 26,
             height: 26,
             "border-width": 3,
-            "border-color": "#F6E3DC",
+            "border-color": MAP.disruptedRing,
           },
         },
         {
           selector: 'node[status="MITIGATED"]',
           style: {
-            "background-color": "#2F7A4D",
+            "background-color": MAP.mitigated,
             width: 24,
             height: 24,
             "border-width": 2.5,
-            "border-color": "#E0EEDF",
+            "border-color": MAP.mitigatedRing,
           },
         },
         {
           selector: "edge",
           style: {
             width: 1.1,
-            "line-color": "#57534A",
-            "target-arrow-color": "#57534A",
+            "line-color": MAP.idleEdge,
+            "target-arrow-color": MAP.idleEdge,
             "target-arrow-shape": "triangle",
             "arrow-scale": 0.65,
             "curve-style": "bezier",
@@ -584,8 +636,8 @@ export function CorridorMap({
           selector: 'edge[hasFlow="yes"]',
           style: {
             width: 3.4,
-            "line-color": "#2F5F8A",
-            "target-arrow-color": "#2F5F8A",
+            "line-color": MAP.road,
+            "target-arrow-color": MAP.road,
             opacity: 0.96,
             "z-index": 20,
           },
@@ -594,8 +646,8 @@ export function CorridorMap({
           selector: 'edge[hasFlow="yes"][isRail="yes"]',
           style: {
             width: 4.0,
-            "line-color": "#A87545",
-            "target-arrow-color": "#A87545",
+            "line-color": MAP.rail,
+            "target-arrow-color": MAP.rail,
             "line-style": "dashed",
             opacity: 0.98,
             "z-index": 25,
@@ -675,7 +727,7 @@ export function CorridorMap({
   };
 
   return (
-    <section className="rounded-md border border-light-border bg-white dark:border-dark-border dark:bg-dark-surface shadow-sm overflow-hidden">
+    <section className={`overflow-hidden bg-white ${embedded ? "" : "rounded-xl border border-paper-line shadow-card"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-light-border bg-light-elevated px-4 py-2.5 dark:border-dark-border dark:bg-dark-surface">
         <div className="flex items-center gap-2">
           <Compass className="h-4 w-4 text-google-blue" />
@@ -777,11 +829,11 @@ export function CorridorMap({
 
       <div className="relative">
         {viewMode === "india_map" ? (
-          <div ref={leafletContainerRef} className="z-10 h-[430px] w-full" />
+          <div ref={leafletContainerRef} className="z-10 h-[480px] w-full" />
         ) : (
           <div
             ref={cyContainerRef}
-            className="h-[430px] w-full bg-[#EFEBE1]"
+            className="h-[480px] w-full bg-paper-sunk"
           />
         )}
 
@@ -832,25 +884,25 @@ export function CorridorMap({
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-light-border bg-light-elevated px-4 py-2 text-[11px] text-light-text-secondary dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-secondary">
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-google-blue" /> Port
+          <span className="h-2.5 w-2.5 rounded-full bg-ink-primary" /> Port
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-google-green" /> Assembly Plant
+          <span className="h-2.5 w-2.5 rounded-full bg-slate-600" /> Assembly plant
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#8A5A2B]" /> ICD / CFS
+          <span className="h-2.5 w-2.5 rounded-full bg-gray-400" /> ICD / CFS
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-google-yellow" /> Restricted (&lt;90%)
+          <span className="h-2.5 w-2.5 rounded-full bg-amber-600" /> Restricted (&lt;90%)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-google-red" /> Disrupted (&lt;50%)
+          <span className="h-2.5 w-2.5 rounded-full bg-brick" /> Disrupted (&lt;50%)
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 bg-google-blue" /> Road Flow
+          <span className="h-0.5 w-4" style={{ backgroundColor: MAP.road }} /> Road flow
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="h-0.5 w-4 border-t-2 border-dashed border-[#8A5A2B]" /> Intermodal Rail Flow
+          <span className="h-0.5 w-4 border-t-2 border-dashed" style={{ borderColor: MAP.rail }} /> Intermodal rail flow
         </span>
         <span className="ml-auto text-[10px] text-light-text-muted dark:text-dark-text-muted">Click any marker or route to inspect</span>
       </div>

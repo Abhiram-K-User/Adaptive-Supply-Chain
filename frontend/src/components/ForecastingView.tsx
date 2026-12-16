@@ -127,6 +127,7 @@ export function ForecastingView({
               data={chartData}
               seriesAName="90-day mean"
               seriesBName="Observed calls"
+              primary="B"
               height={240}
               unit="calls"
             />
@@ -149,11 +150,14 @@ export function ForecastingView({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line bg-paper-elevated p-4">
             <div>
               <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-primary">
-                <Ship className="h-4 w-4 text-olive-600" /> 7-Day Conformal Vessel-Call Forecast · {activeForecastPort?.name}
+                <Ship className="h-4 w-4 text-olive-600" /> 7-day vessel-call forecast · {activeForecastPort?.name}
               </h3>
               <p className="text-[11.5px] text-ink-muted">
-                Additive weekly-seasonal Holt-Winters with 90% split-conformal prediction bands over{" "}
-                {activeForecast.observation_count} PortWatch days.
+                {activeForecast.method.startsWith("seasonal") ? "Weekly-seasonal Holt-Winters" : "Exponential smoothing"} over{" "}
+                {activeForecast.observation_count} PortWatch days.{" "}
+                {activeForecast.coverage_guaranteed
+                  ? `90% split-conformal band from ${activeForecast.calibration_size} held-out residuals (guarantee holds one day ahead).`
+                  : `Band is a residual interval: only ${activeForecast.calibration_size ?? 0} out-of-sample residuals, so no 90% coverage guarantee yet.`}
               </p>
             </div>
             <span className="rounded-full border border-paper-line bg-paper-card px-2.5 py-0.5 font-mono text-[10.5px] text-ink-secondary">
