@@ -187,21 +187,30 @@ class MultiProviderLLMClient:
             "supported_providers": ["groq", "gemini", "openai", "ollama", "deterministic"],
         }
 
-    def _run_http_post(self, url: str, *, json_body: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
-        if self._injected_http is not None:
-            resp = self._injected_http.post(
-                url,
-                json=json_body,
-                headers=headers,
-                timeout=self.config.timeout_seconds,
-            )
-            resp.raise_for_status()
-            return dict(resp.json())
+    # Free-tier providers (Groq especially) answer bursts with HTTP 429; transient 5xx also occur.
+    _RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+    _MAX_ATTEMPTS = 3
+    _MAX_BACKOFF_SECONDS = 8.0
 
+    def _post_once(self, url: str, json_body: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
+        if self._injected_http is not None:
+            return self._injected_http.post(url, json=json_body, headers=headers, timeout=self.config.timeout_seconds)
         with httpx.Client(timeout=self.config.timeout_seconds) as client:
-            resp = client.post(url, json=json_body, headers=headers)
+            return client.post(url, json=json_body, headers=headers)
+
+    def _run_http_post(self, url: str, *, json_body: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
+        for attempt in range(1, self._MAX_ATTEMPTS + 1):
+            resp = self._post_once(url, json_body, headers)
+            if resp.status_code in self._RETRY_STATUS and attempt < self._MAX_ATTEMPTS:
+                try:
+                    wait = float(resp.headers.get("retry-after") or 0.0)
+                except ValueError:
+                    wait = 0.0
+                time.sleep(min(self._MAX_BACKOFF_SECONDS, wait if wait > 0 else 0.5 * 2 ** (attempt - 1)))
+                continue
             resp.raise_for_status()
             return dict(resp.json())
+        raise RuntimeError("unreachable")  # pragma: no cover
 
     def complete(
         self,
@@ -231,7 +240,8 @@ class MultiProviderLLMClient:
 
         try:
             if provider == "gemini":
-                url = f"{base_url}/models/{model}:generateContent?key={api_key}"
+                # Key goes in a header, not the URL, so it never lands in proxy/access logs or exception text.
+                url = f"{base_url}/models/{model}:generateContent"
                 gen_cfg: dict[str, Any] = {"temperature": temperature}
                 if json_mode:
                     gen_cfg["responseMimeType"] = "application/json"
@@ -243,7 +253,7 @@ class MultiProviderLLMClient:
                 data = self._run_http_post(
                     url,
                     json_body=payload,
-                    headers={"Content-Type": "application/json"},
+                    headers={"Content-Type": "application/json", "x-goog-api-key": str(api_key)},
                 )
                 candidates = data.get("candidates") or []
                 parts = (candidates[0].get("content") or {}).get("parts") or [] if candidates else []
@@ -266,8 +276,9 @@ class MultiProviderLLMClient:
                     headers["Authorization"] = f"Bearer {api_key}"
                 data = self._run_http_post(url, json_body=payload, headers=headers)
                 choices = data.get("choices") or []
-                msg = choices[0].get("message") or {} if choices else {}
-                text = str(msg.get("content", "")).strip()
+                msg = (choices[0].get("message") or {}) if choices else {}
+                # `content` is null for refusals / reasoning-only turns; str(None) would yield "None".
+                text = str(msg.get("content") or "").strip()
 
             elif provider == "ollama":
                 url = f"{base_url}/api/chat"
@@ -288,7 +299,7 @@ class MultiProviderLLMClient:
                     headers={"Content-Type": "application/json"},
                 )
                 msg = data.get("message") or {}
-                text = str(msg.get("content", "")).strip()
+                text = str(msg.get("content") or "").strip()
 
             else:
                 text = ""
