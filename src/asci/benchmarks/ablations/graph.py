@@ -39,7 +39,8 @@ def run_graph_studies(config, scale):
             if not result.success:
                 raise RuntimeError(result.message)
             truth = reference.graph_context
-            assert truth is not None
+            if not (truth is not None):
+                raise AssertionError("benchmark check failed: truth is not None")  # explicit: survives python -O
             contexts = {}
             for label, tier in (("k_hop", 1), ("dynamic", 2)):
                 start = time.perf_counter()

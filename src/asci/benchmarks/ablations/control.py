@@ -32,6 +32,14 @@ def _summarize(rows, variants, config):
                       for key in keys} for variant in variants}
 
 
+def _capped_metrics(realized, heldout, alpha):
+    costs = [s["cost"] for s in realized]
+    return {"capped_heldout_mean_cost": mean(costs),
+            "capped_tail_cost_cvar": weighted_cvar(costs, [s.probability for s in heldout], alpha),
+            "capped_unmet_demand_teu": mean(s["unmet_demand_teu"] for s in realized),
+            "capped_line_stop_days": mean(s["line_stop_days"] for s in realized)}
+
+
 def run_control_studies(config, scale, *, include_llm=True):
     cfg = PipelineConfig(network_scale=scale, llm_planner_cache_dir=config.planner_cache_dir,
                          llm_planner_allow_live=config.record_llm)
@@ -129,7 +137,12 @@ def run_control_studies(config, scale, *, include_llm=True):
                                 "scenario_spill_teu": mean(s["scenario_spill_teu"] for s in realized),
                                 "line_stop_days": mean(s["line_stop_days"] for s in realized),
                                 "line_stop_plants": mean(s["line_stop_plants"] for s in realized),
-                                "compute_cost": controller_result.cost, "runtime_ms": risk_result.duration_ms})
+                                "compute_cost": controller_result.cost, "runtime_ms": risk_result.duration_ms,
+                                # Same plan, deliveries capped by realised capacity: unmet demand now
+                                # responds to the scenario, which is what a CVaR-vs-deterministic claim needs.
+                                **_capped_metrics(pipe.stage_d.evaluate_plan(
+                                    state, settings, risk_state.candidate_plan, heldout, recourse="capacity_capped"),
+                                    heldout, config.cvar_alpha)})
     finally:
         close_pipeline(pipe)
     # The need label is measured full-vs-no-retrieval reduction in held-out model
