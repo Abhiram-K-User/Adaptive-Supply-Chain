@@ -9,6 +9,7 @@ edge congestion ratios.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import random
 import time
@@ -29,7 +30,7 @@ from asci.core.state import OperatorTraceItem, OperatorType, PipelineState
 from asci.stages.stage_b_propagate import propagate_graph_context_tier2
 from asci.uskl.graph_store import CorridorGraphStore
 
-_GNN_CACHE: dict[tuple[int, int, int], CorridorPropagationGNN] = {}
+_GNN_CACHE: dict[tuple[str, int], CorridorPropagationGNN] = {}
 
 
 def _resolve_gnn_device() -> str:
@@ -180,7 +181,15 @@ def _get_or_train_gnn_for_graph(
     """Return cached topology-calibrated `CorridorPropagationGNN` trained on synthetic BPR cascades."""
     node_ids = sorted(graph_store.get_all_nodes())
     edges = graph_store.get_all_edges()
-    cache_key = (len(node_ids), len(edges), seed)
+    # Key on the static topology (not just its size): two networks with equal node/edge counts must not
+    # share a model. Live attributes (transit time, capacity) are excluded so telemetry refreshes do
+    # not force retraining.
+    topology = sorted(
+        (str(u), str(v), str(a.get("mode", "")), round(float(a.get("distance_km") or 0.0), 1))
+        for u, v, a in edges
+    )
+    digest = hashlib.sha256(repr((node_ids, topology)).encode("utf-8")).hexdigest()[:16]
+    cache_key = (digest, seed)
     if cache_key in _GNN_CACHE:
         return _GNN_CACHE[cache_key]
 
@@ -202,7 +211,7 @@ def _get_or_train_gnn_for_graph(
     for i in range(10):
         target = sample_pool[i % len(sample_pool)]
         sev = 0.35 + 0.55 * rng.random()
-        t2_nodes, _, t2_delays, _, _, _ = propagate_graph_context_tier2(
+        t2_nodes, t2_edge_mults, t2_delays, _, _, _ = propagate_graph_context_tier2(
             graph_store=graph_store,
             registry=registry,
             affected_nodes=[target],
@@ -211,8 +220,9 @@ def _get_or_train_gnn_for_graph(
             base_node_multipliers={target: max(0.05, 1.0 - sev)},
             base_edge_multipliers={},
         )
+        # Train on the same edge features inference sees: post-Tier-2 edge multipliers, not all-ones.
         _, nx_t, es_t, ed_t, ea_t = _build_graph_tensors(
-            graph_store, registry, {target}, sev, {}, device
+            graph_store, registry, {target}, sev, t2_edge_mults, device
         )
         target_delays = torch.tensor(
             [float(t2_delays.get(nid, 0.0)) for nid in node_ids],
