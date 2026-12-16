@@ -70,7 +70,7 @@ class SentenceTransformerEncoder:
         model_name: str | None = None,
         device: str | None = None,
     ) -> None:
-        self.model_name = model_name or DEFAULT_EMBED_MODEL
+        self.model_name = model_name or os.environ.get("ASCI_EMBED_MODEL") or DEFAULT_EMBED_MODEL
         self.device = _resolve_device(device)
         key = (self.model_name, self.device)
         if key not in _EMBED_CACHE:
@@ -113,7 +113,7 @@ class CrossEncoderGrader:
         model_name: str | None = None,
         device: str | None = None,
     ) -> None:
-        self.model_name = model_name or DEFAULT_CROSS_ENCODER_MODEL
+        self.model_name = model_name or os.environ.get("ASCI_CROSS_ENCODER_MODEL") or DEFAULT_CROSS_ENCODER_MODEL
         self.device = _resolve_device(device)
         key = (self.model_name, self.device)
         if key not in _RERANK_CACHE:
