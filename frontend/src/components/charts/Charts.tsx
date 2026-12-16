@@ -1,4 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { chart, ink, reference as referenceColor, series, surface } from "../../theme";
+
+/*
+ * Chart primitives. Mark specs follow one system everywhere:
+ * solid 1px gridlines one step off the surface, 2px lines, 10% area wash,
+ * >= 8px end-dots with a 2px surface ring, text in ink tokens (never the series colour),
+ * a crosshair tooltip, and a table view for every chart.
+ */
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
 
 /** Width of the element in CSS pixels, so SVG text renders at its stated size. */
 function useMeasuredWidth(fallback: number) {
@@ -6,7 +18,7 @@ function useMeasuredWidth(fallback: number) {
   const [width, setWidth] = useState(fallback);
   useEffect(() => {
     if (!el) return;
-    const update = () => setWidth(Math.max(320, Math.round(el.getBoundingClientRect().width)));
+    const update = () => setWidth(Math.max(280, Math.round(el.getBoundingClientRect().width)));
     update();
     const observer = new ResizeObserver(update);
     observer.observe(el);
@@ -15,405 +27,461 @@ function useMeasuredWidth(fallback: number) {
   return [setEl, width] as const;
 }
 
+/** Round axis ticks (1, 2, 2.5, 5 × 10^n) covering [min, max]. */
+export function niceTicks(min: number, max: number, count = 4): number[] {
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
+  if (max <= min) max = min + 1;
+  const rawStep = (max - min) / count;
+  const mag = 10 ** Math.floor(Math.log10(rawStep));
+  const norm = rawStep / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const start = Math.floor(min / step) * step;
+  const end = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let v = start; v <= end + step / 2; v += step) ticks.push(Number(v.toFixed(10)));
+  return ticks;
+}
+
+/** 950 · 1,284 · 12.9K · 4.2M; one decimal under 10 when needed. */
+export function formatCompact(v: number): string {
+  const abs = Math.abs(v);
+  if (abs >= 1e6) return `${(v / 1e6).toFixed(abs >= 1e7 ? 0 : 1)}M`;
+  if (abs >= 1e4) return `${(v / 1e3).toFixed(abs >= 1e5 ? 0 : 1)}K`;
+  if (abs >= 10 || Number.isInteger(v)) return Math.round(v).toLocaleString();
+  return v.toFixed(1);
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "2026-12-04" or "12-04" → "Dec 4"; anything else passes through. */
+export function formatDateLabel(label: string): string {
+  const m = /^(?:\d{4}-)?(\d{2})-(\d{2})$/.exec(label);
+  if (!m) return label;
+  const month = Number(m[1]);
+  const day = Number(m[2]);
+  return month >= 1 && month <= 12 ? `${MONTHS[month - 1]} ${day}` : label;
+}
+
+/** Indices for at most `max` evenly spaced x labels, always including the last. */
+function labelIndices(n: number, max: number): Set<number> {
+  const out = new Set<number>();
+  if (n <= 0) return out;
+  const step = Math.max(1, Math.ceil(n / max));
+  for (let i = 0; i < n; i += step) out.add(i);
+  // Drop the label just before the last one if they would collide.
+  const last = n - 1;
+  if (!out.has(last)) {
+    if (last - Math.max(...out) < step / 2) out.delete(Math.max(...out));
+    out.add(last);
+  }
+  return out;
+}
+
+function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] text-ink-secondary">
+      {swatch}
+      {label}
+    </span>
+  );
+}
+
+const lineSwatch = (color: string, dashed = false) => (
+  <svg width="16" height="8" aria-hidden="true">
+    <line x1="1" y1="4" x2="15" y2="4" stroke={color} strokeWidth="2" strokeLinecap="round" strokeDasharray={dashed ? "3 3" : undefined} />
+  </svg>
+);
+
+const fillSwatch = (color: string, opacity = 1) => (
+  <span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: color, opacity }} aria-hidden="true" />
+);
+
+/** Legend + "Table" toggle row shared by the plot charts. */
+function ChartHeader({
+  legend,
+  showTable,
+  onToggleTable,
+}: {
+  legend: ReactNode;
+  showTable: boolean;
+  onToggleTable: () => void;
+}) {
+  return (
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{legend}</div>
+      <button
+        type="button"
+        onClick={onToggleTable}
+        className="rounded-md px-2 py-0.5 text-[12px] font-medium text-ink-muted transition-colors hover:bg-paper-hover hover:text-ink-primary"
+        aria-pressed={showTable}
+      >
+        {showTable ? "Show chart" : "Table view"}
+      </button>
+    </div>
+  );
+}
+
+function Tooltip({
+  x,
+  containerWidth,
+  title,
+  rows,
+}: {
+  x: number;
+  containerWidth: number;
+  title: string;
+  rows: { swatch: ReactNode; label: string; value: string }[];
+}) {
+  const flip = x > containerWidth * 0.62;
+  return (
+    <div
+      className="pointer-events-none absolute top-2 z-10 min-w-[150px] rounded-lg border border-paper-line bg-white px-3 py-2 shadow-elevated"
+      style={flip ? { right: containerWidth - x + 12 } : { left: x + 12 }}
+      role="presentation"
+    >
+      <div className="mb-1 text-[11px] font-medium text-ink-muted">{title}</div>
+      <div className="space-y-0.5">
+        {rows.map((r) => (
+          <div key={r.label} className="flex items-center justify-between gap-4 text-[12px]">
+            <span className="inline-flex items-center gap-1.5 text-ink-secondary">
+              {r.swatch}
+              {r.label}
+            </span>
+            <span className="tabular font-semibold text-ink-primary">{r.value}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DataTable({ head, rows }: { head: string[]; rows: (string | number)[][] }) {
+  return (
+    <div className="max-h-[260px] overflow-auto rounded-lg border border-paper-line">
+      <table className="w-full text-left text-[12px]">
+        <thead className="sticky top-0 bg-paper-sunk">
+          <tr>
+            {head.map((h, i) => (
+              <th key={h} className={`px-3 py-2 font-medium text-ink-muted ${i > 0 ? "text-right" : ""}`}>
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-paper-line">
+          {rows.map((r, ri) => (
+            <tr key={ri}>
+              {r.map((c, ci) => (
+                <td key={ci} className={`px-3 py-1.5 text-ink-secondary ${ci > 0 ? "text-right text-ink-primary" : ""}`}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function EmptyChart({ height, message }: { height: number; message: string }) {
+  return (
+    <div className="flex items-center justify-center text-[13px] text-ink-muted" style={{ height }}>
+      {message}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// 1. Professional Business Intelligence Trend Chart (Demand vs Throughput)
+// 1. Trend chart: one emphasised series (line + area) against a reference series
 // ---------------------------------------------------------------------------
 export interface TrendDataPoint {
   label: string;
-  seriesA: number; // e.g. Demand / Predicted Inflow
-  seriesB: number; // e.g. Delivered / Historical Baseline
+  seriesA: number;
+  seriesB: number;
 }
 
 interface TrendAreaChartProps {
   data: TrendDataPoint[];
   seriesAName?: string;
   seriesBName?: string;
+  /** Which series is the measured data to emphasise; the other is drawn as a grey reference. */
+  primary?: "A" | "B";
   height?: number;
   unit?: string;
 }
 
 export function TrendAreaChart({
   data,
-  seriesAName = "Predicted Inflow",
-  seriesBName = "Historical Baseline",
-  height = 230,
-  unit = "TEU",
+  seriesAName = "Series A",
+  seriesBName = "Series B",
+  primary = "A",
+  height = 220,
+  unit = "",
 }: TrendAreaChartProps) {
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
   const [surfaceRef, width] = useMeasuredWidth(640);
 
-  if (!data || data.length === 0) {
-    return (
-      <div className="flex h-48 items-center justify-center text-xs text-light-text-muted dark:text-dark-text-muted">
-        No analytical trend data available.
-      </div>
-    );
+  if (!data || data.length < 2) {
+    return <EmptyChart height={height} message="Not enough data points to draw a trend." />;
   }
 
-  const allValues = data.flatMap((d) => [d.seriesA, d.seriesB]);
-  const minVal = Math.min(...allValues) * 0.95;
-  const maxVal = Math.max(...allValues) * 1.05;
-  const valRange = maxVal - minVal || 1;
+  const pKey = primary === "A" ? "seriesA" : "seriesB";
+  const rKey = primary === "A" ? "seriesB" : "seriesA";
+  const pName = primary === "A" ? seriesAName : seriesBName;
+  const rName = primary === "A" ? seriesBName : seriesAName;
+  const color = series[0];
 
-  const paddingLeft = 55;
-  const paddingRight = 20;
-  const paddingTop = 20;
-  const paddingBottom = 30;
-  const graphWidth = width - paddingLeft - paddingRight;
-  const graphHeight = height - paddingTop - paddingBottom;
+  const values = data.flatMap((d) => [d.seriesA, d.seriesB]).filter(Number.isFinite);
+  const ticks = niceTicks(0, Math.max(1, ...values), 4);
+  const yMax = ticks[ticks.length - 1];
 
-  const getX = (idx: number) =>
-    paddingLeft + (idx / (data.length - 1)) * graphWidth;
-  const getY = (val: number) =>
-    paddingTop + graphHeight - ((val - minVal) / valRange) * graphHeight;
+  const pad = { top: 12, right: 64, bottom: 28, left: 40 };
+  const plotW = Math.max(100, width - pad.left - pad.right);
+  const plotH = Math.max(60, height - pad.top - pad.bottom);
+  const x = (i: number) => pad.left + (i / (data.length - 1)) * plotW;
+  const y = (v: number) => pad.top + plotH - (v / yMax) * plotH;
 
-  const pointsA = data.map((d, i) => `${getX(i)},${getY(d.seriesA)}`).join(" ");
-  const pointsB = data.map((d, i) => `${getX(i)},${getY(d.seriesB)}`).join(" ");
+  const pPath = data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[pKey]).toFixed(1)}`).join("");
+  const rPath = data.map((d, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(d[rKey]).toFixed(1)}`).join("");
+  const area = `${pPath}L${x(data.length - 1).toFixed(1)},${y(0)}L${x(0).toFixed(1)},${y(0)}Z`;
+  const last = data[data.length - 1];
+  const xLabels = labelIndices(data.length, Math.max(3, Math.floor(plotW / 90)));
+  const fmt = (v: number) => `${formatCompact(v)}${unit ? ` ${unit}` : ""}`;
 
-  const areaA = `${getX(0)},${paddingTop + graphHeight} ${pointsA} ${getX(
-    data.length - 1
-  )},${paddingTop + graphHeight}`;
+  // Keep end labels apart when the two series finish close together.
+  let pLabelY = y(last[pKey]);
+  let rLabelY = y(last[rKey]);
+  if (Math.abs(pLabelY - rLabelY) < 14) {
+    const mid = (pLabelY + rLabelY) / 2;
+    const up = last[pKey] >= last[rKey];
+    pLabelY = mid + (up ? -8 : 8);
+    rLabelY = mid + (up ? 8 : -8);
+  }
 
-  const hoveredPoint = hoverIndex !== null ? data[hoverIndex] : null;
-
-  // Horizontal Gridline ticks
-  const yTicks = [
-    maxVal,
-    minVal + valRange * 0.66,
-    minVal + valRange * 0.33,
-    minVal,
-  ];
+  const hovered = hoverIndex !== null ? data[hoverIndex] : null;
 
   return (
-    <div className="relative w-full select-none">
-      {/* Header Legend & Live Inspection */}
-      <div className="flex items-center justify-between text-xs mb-3 border-b border-light-border/60 dark:border-dark-border/60 pb-2">
-        <div className="flex items-center gap-5">
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-sm bg-google-blue" />
-            <span className="font-semibold text-light-text-primary dark:text-dark-text-primary">
-              {seriesAName}
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="h-2.5 w-2.5 rounded-sm bg-slate-400 dark:bg-slate-500" />
-            <span className="font-semibold text-light-text-secondary dark:text-dark-text-secondary">
-              {seriesBName}
-            </span>
-          </div>
-        </div>
-
-        {hoveredPoint ? (
-          <div className="flex items-center gap-3 text-xs">
-            <span className="text-light-text-muted dark:text-dark-text-muted">
-              {hoveredPoint.label}:
-            </span>
-            <span className="font-bold text-google-blue">
-              {hoveredPoint.seriesA.toFixed(0)} {unit}
-            </span>
-            <span className="text-light-text-muted dark:text-dark-text-muted">/</span>
-            <span className="font-bold text-light-text-secondary dark:text-dark-text-secondary">
-              {hoveredPoint.seriesB.toFixed(0)} {unit}
-            </span>
-          </div>
-        ) : (
-          <span className="text-[11px] text-light-text-muted dark:text-dark-text-muted">
-            Hover over nodes for interval inspection
-          </span>
-        )}
-      </div>
-
-      {/* SVG Responsive Surface */}
-      <div ref={surfaceRef} className="w-full overflow-hidden">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto overflow-visible"
-          onMouseLeave={() => setHoverIndex(null)}
-        >
-          <defs>
-            <linearGradient id="areaGradientBlue" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#56661A" stopOpacity="0.12" />
-              <stop offset="100%" stopColor="#56661A" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal Gridlines & Y-Axis Labels */}
-          {yTicks.map((tick, i) => {
-            const y = getY(tick);
-            return (
-              <g key={i}>
-                <line
-                  x1={paddingLeft}
-                  y1={y}
-                  x2={width - paddingRight}
-                  y2={y}
-                  stroke="currentColor"
-                  className="text-light-border dark:text-dark-border"
-                  strokeWidth="1"
-                  strokeDasharray="2 3"
-                />
-                <text
-                  x={paddingLeft - 8}
-                  y={y + 4}
-                  textAnchor="end"
-                  className="fill-light-text-muted dark:fill-dark-text-muted text-[11px]"
-                >
-                  {tick.toFixed(0)}
+    <div className="w-full select-none">
+      <ChartHeader
+        legend={
+          <>
+            <LegendItem swatch={lineSwatch(color)} label={pName} />
+            <LegendItem swatch={lineSwatch(referenceColor)} label={rName} />
+          </>
+        }
+        showTable={showTable}
+        onToggleTable={() => setShowTable((v) => !v)}
+      />
+      {showTable ? (
+        <DataTable
+          head={["Date", pName, rName]}
+          rows={data.map((d) => [formatDateLabel(d.label), fmt(d[pKey]), fmt(d[rKey])])}
+        />
+      ) : (
+        <div ref={surfaceRef} className="relative w-full">
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            className="block w-full overflow-visible"
+            role="img"
+            aria-label={`${pName} versus ${rName}, ${data.length} points`}
+            onMouseLeave={() => setHoverIndex(null)}
+          >
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={pad.left} x2={pad.left + plotW} y1={y(t)} y2={y(t)} stroke={t === 0 ? surface.lineStrong : chart.grid} strokeWidth={1} />
+                <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fill={chart.axisText} fontSize={11} fontFamily={chart.font} className="tabular">
+                  {formatCompact(t)}
                 </text>
               </g>
-            );
-          })}
+            ))}
 
-          {/* Area Fill for Series A */}
-          <polygon points={areaA} fill="url(#areaGradientBlue)" />
+            <path d={area} fill={color} fillOpacity={0.1} />
+            <path d={rPath} fill="none" stroke={referenceColor} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={pPath} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
 
-          {/* Series B Line (Baseline) */}
-          <polyline
-            fill="none"
-            stroke="#A8A294"
-            strokeWidth="1.8"
-            strokeDasharray="4 3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={pointsB}
-          />
-
-          {/* Series A Line (Google Blue) */}
-          <polyline
-            fill="none"
-            stroke="#56661A"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            points={pointsA}
-          />
-
-          {/* Interactive Data Points */}
-          {data.map((d, i) => {
-            const cx = getX(i);
-            const cyA = getY(d.seriesA);
-            const cyB = getY(d.seriesB);
-            const isHovered = hoverIndex === i;
-
-            return (
-              <g
-                key={i}
-                className="cursor-pointer"
-                onMouseEnter={() => setHoverIndex(i)}
-              >
-                {/* Vertical hover crosshair */}
-                {isHovered && (
-                  <line
-                    x1={cx}
-                    y1={paddingTop}
-                    x2={cx}
-                    y2={paddingTop + graphHeight}
-                    stroke="#56661A"
-                    strokeWidth="1"
-                    strokeDasharray="3 3"
-                    className="opacity-70"
-                  />
-                )}
-
-                {/* Node Markers */}
-                <circle
-                  cx={cx}
-                  cy={cyB}
-                  r={isHovered ? 4 : 2.5}
-                  fill="#A8A294"
-                />
-                <circle
-                  cx={cx}
-                  cy={cyA}
-                  r={isHovered ? 5 : 3.5}
-                  fill="#56661A"
-                  stroke="#FFFFFF"
-                  strokeWidth="1.5"
-                />
-
-                {/* Invisible hover hitbox */}
-                <rect
-                  x={cx - graphWidth / (data.length * 2)}
-                  y={paddingTop}
-                  width={graphWidth / data.length}
-                  height={graphHeight}
-                  fill="transparent"
-                />
-              </g>
-            );
-          })}
-
-          {/* X-Axis Labels */}
-          {data.map((d, i) => (
-            <text
-              key={i}
-              x={getX(i)}
-              y={height - 8}
-              textAnchor="middle"
-              className="fill-light-text-muted dark:fill-dark-text-muted text-[11px]"
-            >
-              {d.label}
+            {/* Direct end labels */}
+            <circle cx={x(data.length - 1)} cy={y(last[pKey])} r={4} fill={color} stroke={surface.card} strokeWidth={2} />
+            <text x={pad.left + plotW + 8} y={pLabelY + 4} fill={ink.primary} fontSize={12} fontWeight={600} fontFamily={chart.font}>
+              {formatCompact(last[pKey])}
             </text>
-          ))}
-        </svg>
-      </div>
+            <text x={pad.left + plotW + 8} y={rLabelY + 4} fill={ink.muted} fontSize={11} fontFamily={chart.font}>
+              {formatCompact(last[rKey])} avg
+            </text>
+
+            {data.map((d, i) =>
+              xLabels.has(i) ? (
+                <text
+                  key={`x-${i}`}
+                  x={x(i)}
+                  y={height - 8}
+                  textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"}
+                  fill={chart.axisText}
+                  fontSize={11}
+                  fontFamily={chart.font}
+                >
+                  {formatDateLabel(d.label)}
+                </text>
+              ) : null
+            )}
+
+            {hovered && hoverIndex !== null && (
+              <g pointerEvents="none">
+                <line x1={x(hoverIndex)} x2={x(hoverIndex)} y1={pad.top} y2={pad.top + plotH} stroke={surface.lineStrong} strokeWidth={1} />
+                <circle cx={x(hoverIndex)} cy={y(hovered[rKey])} r={4} fill={referenceColor} stroke={surface.card} strokeWidth={2} />
+                <circle cx={x(hoverIndex)} cy={y(hovered[pKey])} r={4.5} fill={color} stroke={surface.card} strokeWidth={2} />
+              </g>
+            )}
+
+            {/* Hit layer: one full-height band per point */}
+            {data.map((_, i) => (
+              <rect
+                key={`hit-${i}`}
+                x={x(i) - plotW / (data.length - 1) / 2}
+                y={pad.top}
+                width={plotW / (data.length - 1)}
+                height={plotH}
+                fill="transparent"
+                onMouseEnter={() => setHoverIndex(i)}
+              />
+            ))}
+          </svg>
+          {hovered && hoverIndex !== null && (
+            <Tooltip
+              x={x(hoverIndex)}
+              containerWidth={width}
+              title={formatDateLabel(hovered.label)}
+              rows={[
+                { swatch: fillSwatch(color), label: pName, value: fmt(hovered[pKey]) },
+                { swatch: fillSwatch(referenceColor), label: rName, value: fmt(hovered[rKey]) },
+              ]}
+            />
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 2. Structured Segmented Donut Chart (Mode Split & Commodity Distribution)
+// 2. Segmented bar: one whole split into parts (replaces the 2-slice donut)
 // ---------------------------------------------------------------------------
-export interface DonutSegment {
+export interface SegmentPart {
   label: string;
   value: number;
   color: string;
+  /** Optional absolute amount shown in the legend / tooltip, e.g. "1,160 TEU/d". */
+  detail?: string;
 }
 
-interface DonutChartProps {
-  segments: DonutSegment[];
-  centerTitle?: string;
-  centerSubtitle?: string;
-  centerLabel?: string;
-  centerValue?: string;
-  size?: number;
+interface SegmentedBarProps {
+  parts: SegmentPart[];
+  /** Hero figure above the bar, e.g. "74%". */
+  headline?: string;
+  headlineLabel?: string;
 }
 
-export function DonutChart({
-  segments,
-  centerTitle,
-  centerSubtitle,
-  centerLabel,
-  centerValue,
-  size = 180,
-}: DonutChartProps) {
-  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+export function SegmentedBar({ parts, headline, headlineLabel }: SegmentedBarProps) {
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [surfaceRef, width] = useMeasuredWidth(320);
+  const total = parts.reduce((s, p) => s + Math.max(0, p.value), 0);
 
-  const displayTitle = centerValue ?? centerTitle ?? "Total";
-  const displaySubtitle = centerLabel ?? centerSubtitle ?? "Throughput";
+  const layout = useMemo(() => {
+    const gap = 2;
+    const visible = parts.map((p, i) => ({ ...p, i })).filter((p) => p.value > 0);
+    const usable = Math.max(0, width - gap * Math.max(0, visible.length - 1));
+    let cursor = 0;
+    return visible.map((p) => {
+      const share = total > 0 ? p.value / total : 0;
+      const w = usable * share;
+      const item = { ...p, share, x: cursor, w };
+      cursor += w + gap;
+      return item;
+    });
+  }, [parts, total, width]);
 
-  const total = segments.reduce((sum, s) => sum + s.value, 0) || 1;
+  if (total <= 0) {
+    return <EmptyChart height={56} message="No allocation to show yet." />;
+  }
 
-  const center = size / 2;
-  const radius = size * 0.38;
-  const strokeWidth = 16;
-  const circumference = 2 * Math.PI * radius;
-
-  let currentAngle = 0;
-  const arcSegments = segments.map((seg, idx) => {
-    const fraction = seg.value / total;
-    const strokeDasharray = `${circumference * fraction} ${
-      circumference * (1 - fraction)
-    }`;
-    const strokeDashoffset = -currentAngle * circumference;
-    currentAngle += fraction;
-
-    return {
-      ...seg,
-      strokeDasharray,
-      strokeDashoffset,
-      fraction,
-      idx,
-    };
-  });
+  const pct = (share: number) => `${Math.round(share * 100)}%`;
+  const fits = (w: number, text: string) => w >= text.length * 7.2 + 16;
 
   return (
-    <div className="flex flex-col sm:flex-row items-center gap-6 select-none">
-      {/* Donut SVG Ring */}
-      <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          className="transform -rotate-90"
-        >
-          {/* Base track ring */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="transparent"
-            stroke="currentColor"
-            className="text-light-border dark:text-dark-border"
-            strokeWidth={strokeWidth}
-          />
-
-          {/* Segment Arcs */}
-          {arcSegments.map((arc) => (
-            <circle
-              key={arc.idx}
-              cx={center}
-              cy={center}
-              r={radius}
-              fill="transparent"
-              stroke={arc.color}
-              strokeWidth={hoveredIdx === arc.idx ? strokeWidth + 3 : strokeWidth}
-              strokeDasharray={arc.strokeDasharray}
-              strokeDashoffset={arc.strokeDashoffset}
-              strokeLinecap="butt"
-              className="transition-all duration-150 cursor-pointer"
-              onMouseEnter={() => setHoveredIdx(arc.idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
-            />
-          ))}
-        </svg>
-
-        {/* Center Label */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-          <span
-            className="max-w-[70%] text-center font-display leading-none text-ink-primary"
-            style={{ fontSize: Math.round(size * 0.15) }}
-          >
-            {hoveredIdx !== null
-              ? `${segments[hoveredIdx].value}%`
-              : displayTitle}
-          </span>
-          <span className="text-[10px] text-light-text-muted dark:text-dark-text-muted uppercase tracking-wider">
-            {hoveredIdx !== null
-              ? segments[hoveredIdx].label
-              : displaySubtitle}
-          </span>
+    <div className="w-full select-none">
+      {headline && (
+        <div className="mb-3 flex items-baseline gap-2">
+          <span className="text-[28px] font-semibold leading-none tracking-tight text-ink-primary">{headline}</span>
+          {headlineLabel && <span className="text-[13px] text-ink-muted">{headlineLabel}</span>}
         </div>
-      </div>
-
-      {/* Legend Column */}
-      <div className="flex flex-col gap-2 w-full text-xs">
-        {segments.map((seg, idx) => {
-          const pct = Math.round((seg.value / total) * 100);
-          const isHovered = hoveredIdx === idx;
+      )}
+      <div
+        ref={surfaceRef}
+        className="relative h-7 w-full"
+        role="img"
+        aria-label={parts.map((p) => `${p.label} ${pct(total ? p.value / total : 0)}`).join(", ")}
+      >
+        {layout.map((p) => {
+          const label = pct(p.share);
+          const textColor = "#FFFFFF";
           return (
             <div
-              key={idx}
-              className={`flex items-center justify-between p-1.5 rounded transition-colors cursor-pointer ${
-                isHovered
-                  ? "bg-light-secondary dark:bg-dark-elevated"
-                  : "hover:bg-light-hover dark:hover:bg-dark-hover"
-              }`}
-              onMouseEnter={() => setHoveredIdx(idx)}
-              onMouseLeave={() => setHoveredIdx(null)}
+              key={p.label}
+              className="absolute top-0 flex h-7 items-center rounded-[4px] px-2 transition-opacity duration-150"
+              style={{
+                left: p.x,
+                width: Math.max(1, p.w),
+                backgroundColor: p.color,
+                opacity: hovered === null || hovered === p.i ? 1 : 0.45,
+              }}
+              onMouseEnter={() => setHovered(p.i)}
+              onMouseLeave={() => setHovered(null)}
+              title={`${p.label}: ${label}${p.detail ? ` · ${p.detail}` : ""}`}
             >
-              <div className="flex items-center gap-2.5 truncate pr-2">
-                <span
-                  className="h-2.5 w-2.5 rounded-sm shrink-0"
-                  style={{ backgroundColor: seg.color }}
-                />
-                <span className="text-light-text-secondary dark:text-dark-text-secondary truncate">
-                  {seg.label}
+              {fits(p.w, label) && (
+                <span className="text-[12px] font-semibold" style={{ color: textColor }}>
+                  {label}
                 </span>
-              </div>
-              <span className="font-bold text-light-text-primary dark:text-dark-text-primary whitespace-nowrap">
-                {seg.value}% ({pct}%)
-              </span>
+              )}
             </div>
           );
         })}
       </div>
+      <ul className="mt-3 space-y-1.5">
+        {parts.map((p, i) => {
+          const share = total > 0 ? p.value / total : 0;
+          const shown = layout.find((l) => l.i === i);
+          const printedInBar = shown ? fits(shown.w, pct(share)) : false;
+          return (
+            <li
+              key={p.label}
+              className={`flex items-center justify-between gap-3 rounded-md px-1.5 py-1 text-[13px] transition-colors ${
+                hovered === i ? "bg-paper-hover" : ""
+              }`}
+              onMouseEnter={() => setHovered(i)}
+              onMouseLeave={() => setHovered(null)}
+            >
+              <span className="inline-flex items-center gap-2 text-ink-secondary">
+                {fillSwatch(p.color)}
+                {p.label}
+              </span>
+              <span className="tabular text-ink-primary">
+                {p.detail ?? ""}
+                {!printedInBar && <span className="ml-2 text-ink-muted">{pct(share)}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 2b. Holt-Winters + 90% Split-Conformal Prediction Band Chart
+// 3. Forecast with a 90% split-conformal band
 // ---------------------------------------------------------------------------
 export interface ConformalPointInput {
   date: string;
@@ -432,20 +500,16 @@ interface ConformalForecastChartProps {
 export function ConformalForecastChart({
   observed,
   forecast,
-  height = 220,
+  height = 240,
   unit = "calls/d",
 }: ConformalForecastChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
   const [surfaceRef, width] = useMeasuredWidth(640);
+  const color = series[0];
 
-  const combined = [
-    ...observed.map((o) => ({
-      date: o.date,
-      kind: "observed" as const,
-      value: o.calls,
-      lower: o.calls,
-      upper: o.calls,
-    })),
+  const points = [
+    ...observed.map((o) => ({ date: o.date, kind: "observed" as const, value: o.calls, lower: o.calls, upper: o.calls })),
     ...forecast.map((f) => ({
       date: f.date,
       kind: "forecast" as const,
@@ -455,204 +519,290 @@ export function ConformalForecastChart({
     })),
   ];
 
-  if (combined.length < 2) {
-    return (
-      <div className="flex h-44 items-center justify-center text-[12.5px] text-ink-muted">
-        Insufficient history + forecast points to render conformal band.
-      </div>
-    );
+  if (points.length < 2) {
+    return <EmptyChart height={height} message="Not enough history to draw a forecast." />;
   }
 
-  const pad = { top: 20, right: 20, bottom: 32, left: 46 };
-  const plotW = Math.max(120, width - pad.left - pad.right);
-  const plotH = Math.max(80, height - pad.top - pad.bottom);
+  const ticks = niceTicks(0, Math.max(1, ...points.map((p) => Math.max(p.upper, p.value))), 4);
+  const yMax = ticks[ticks.length - 1];
+  const pad = { top: 22, right: 20, bottom: 28, left: 40 };
+  const plotW = Math.max(100, width - pad.left - pad.right);
+  const plotH = Math.max(60, height - pad.top - pad.bottom);
+  const x = (i: number) => pad.left + (i / Math.max(1, points.length - 1)) * plotW;
+  const y = (v: number) => pad.top + plotH - (Math.max(0, v) / yMax) * plotH;
 
-  const rawMax = Math.max(1, ...combined.map((p) => p.upper), ...combined.map((p) => p.value));
-  const rawMin = Math.max(0, Math.min(...combined.map((p) => p.lower), ...combined.map((p) => p.value)));
-  const span = Math.max(1, rawMax - rawMin);
-  const yMin = Math.max(0, rawMin - span * 0.12);
-  const yMax = rawMax + span * 0.12;
+  const obsN = observed.length;
+  const anchor = obsN > 0 ? obsN - 1 : 0;
+  const fcIdx = points.map((_, i) => i).filter((i) => i >= anchor && (i >= obsN || i === anchor));
+  const obsPath = observed.map((o, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(o.calls).toFixed(1)}`).join("");
+  const fcPath = fcIdx.map((i, k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(points[i].value).toFixed(1)}`).join("");
+  const band =
+    fcIdx.length >= 2
+      ? `${fcIdx.map((i, k) => `${k ? "L" : "M"}${x(i).toFixed(1)},${y(points[i].upper).toFixed(1)}`).join("")}` +
+        `${[...fcIdx].reverse().map((i) => `L${x(i).toFixed(1)},${y(points[i].lower).toFixed(1)}`).join("")}Z`
+      : "";
+  const xLabels = labelIndices(points.length, Math.max(3, Math.floor(plotW / 90)));
+  const fmt = (v: number) => `${v.toFixed(v >= 10 ? 0 : 1)} ${unit}`;
+  const hovered = hoverIdx !== null ? points[hoverIdx] : null;
+  const hasForecast = forecast.length > 0 && obsN > 0;
 
-  const getX = (idx: number) =>
-    pad.left + (idx / Math.max(1, combined.length - 1)) * plotW;
-  const getY = (val: number) =>
-    pad.top + plotH - ((val - yMin) / Math.max(1e-6, yMax - yMin)) * plotH;
+  return (
+    <div className="w-full select-none">
+      <ChartHeader
+        legend={
+          <>
+            <LegendItem swatch={lineSwatch(color)} label="Observed" />
+            <LegendItem swatch={lineSwatch(color, true)} label="Forecast" />
+            <LegendItem swatch={fillSwatch(color, 0.18)} label="90% prediction band" />
+          </>
+        }
+        showTable={showTable}
+        onToggleTable={() => setShowTable((v) => !v)}
+      />
+      {showTable ? (
+        <DataTable
+          head={["Date", "Value", "90% band"]}
+          rows={points.map((p) => [
+            `${formatDateLabel(p.date.slice(5) || p.date)}${p.kind === "forecast" ? " (forecast)" : ""}`,
+            fmt(p.value),
+            p.kind === "forecast" ? `${p.lower.toFixed(1)} – ${p.upper.toFixed(1)}` : "—",
+          ])}
+        />
+      ) : (
+        <div ref={surfaceRef} className="relative w-full">
+          <svg
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            className="block w-full overflow-visible"
+            role="img"
+            aria-label={`Observed and forecast ${unit}, with a 90% prediction band`}
+            onMouseLeave={() => setHoverIdx(null)}
+          >
+            {hasForecast && (
+              <g>
+                <rect x={x(anchor)} y={pad.top} width={pad.left + plotW - x(anchor)} height={plotH} fill={surface.sunk} opacity={0.6} />
+                <text x={x(anchor) + 8} y={pad.top - 8} fill={ink.muted} fontSize={11} fontFamily={chart.font}>
+                  Forecast
+                </text>
+              </g>
+            )}
+            {ticks.map((t) => (
+              <g key={t}>
+                <line x1={pad.left} x2={pad.left + plotW} y1={y(t)} y2={y(t)} stroke={t === 0 ? surface.lineStrong : chart.grid} strokeWidth={1} />
+                <text x={pad.left - 8} y={y(t) + 4} textAnchor="end" fill={chart.axisText} fontSize={11} fontFamily={chart.font}>
+                  {formatCompact(t)}
+                </text>
+              </g>
+            ))}
+            {hasForecast && <line x1={x(anchor)} x2={x(anchor)} y1={pad.top} y2={pad.top + plotH} stroke={surface.lineStrong} strokeWidth={1} />}
 
-  const obsCount = observed.length;
-  const obsPath = observed
-    .map((o, i) => `${i === 0 ? "M" : "L"}${getX(i).toFixed(1)},${getY(o.calls).toFixed(1)}`)
-    .join(" ");
+            {band && <path d={band} fill={color} fillOpacity={0.12} />}
+            {obsPath && <path d={obsPath} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+            {fcPath && (
+              <path d={fcPath} fill="none" stroke={color} strokeWidth={2} strokeDasharray="5 4" strokeLinejoin="round" strokeLinecap="round" />
+            )}
+            {obsN > 0 && <circle cx={x(anchor)} cy={y(observed[obsN - 1].calls)} r={4} fill={color} stroke={surface.card} strokeWidth={2} />}
 
-  const fcStartIdx = Math.max(0, obsCount - 1);
-  const fcAnchor =
-    obsCount > 0 && forecast.length > 0
-      ? [
-          {
-            date: observed[obsCount - 1].date,
-            predicted_calls: observed[obsCount - 1].calls,
-            lower_90: observed[obsCount - 1].calls,
-            upper_90: observed[obsCount - 1].calls,
-          },
-          ...forecast,
-        ]
-      : forecast;
+            {points.map((p, i) =>
+              xLabels.has(i) ? (
+                <text
+                  key={`x-${i}`}
+                  x={x(i)}
+                  y={height - 8}
+                  textAnchor={i === 0 ? "start" : i === points.length - 1 ? "end" : "middle"}
+                  fill={chart.axisText}
+                  fontSize={11}
+                  fontFamily={chart.font}
+                >
+                  {formatDateLabel(p.date.slice(5) || p.date)}
+                </text>
+              ) : null
+            )}
 
-  const fcLinePath = fcAnchor
-    .map(
-      (pt, i) =>
-        `${i === 0 ? "M" : "L"}${getX(fcStartIdx + i).toFixed(1)},${getY(pt.predicted_calls).toFixed(1)}`
-    )
-    .join(" ");
+            {hovered && hoverIdx !== null && (
+              <g pointerEvents="none">
+                <line x1={x(hoverIdx)} x2={x(hoverIdx)} y1={pad.top} y2={pad.top + plotH} stroke={surface.lineStrong} strokeWidth={1} />
+                <circle cx={x(hoverIdx)} cy={y(hovered.value)} r={4.5} fill={color} stroke={surface.card} strokeWidth={2} />
+              </g>
+            )}
 
-  const upperPts = fcAnchor
-    .map((pt, i) => `${getX(fcStartIdx + i).toFixed(1)},${getY(pt.upper_90).toFixed(1)}`)
-    .join(" ");
-  const lowerPtsRev = [...fcAnchor]
-    .reverse()
-    .map(
-      (pt, i) =>
-        `${getX(fcStartIdx + (fcAnchor.length - 1 - i)).toFixed(1)},${getY(pt.lower_90).toFixed(1)}`
-    )
-    .join(" ");
-  const bandPolygon = fcAnchor.length >= 2 ? `${upperPts} ${lowerPtsRev}` : "";
+            {points.map((_, i) => (
+              <rect
+                key={`hit-${i}`}
+                x={x(i) - plotW / Math.max(1, points.length - 1) / 2}
+                y={pad.top}
+                width={plotW / Math.max(1, points.length - 1)}
+                height={plotH}
+                fill="transparent"
+                onMouseEnter={() => setHoverIdx(i)}
+              />
+            ))}
+          </svg>
+          {hovered && hoverIdx !== null && (
+            <Tooltip
+              x={x(hoverIdx)}
+              containerWidth={width}
+              title={`${formatDateLabel(hovered.date.slice(5) || hovered.date)}${hovered.kind === "forecast" ? " · forecast" : ""}`}
+              rows={[
+                { swatch: fillSwatch(color), label: hovered.kind === "forecast" ? "Predicted" : "Observed", value: fmt(hovered.value) },
+                ...(hovered.kind === "forecast"
+                  ? [{ swatch: fillSwatch(color, 0.18), label: "90% band", value: `${hovered.lower.toFixed(1)} – ${hovered.upper.toFixed(1)}` }]
+                  : []),
+              ]}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => yMin + (yMax - yMin) * t);
-  const labelStep = Math.max(1, Math.ceil(combined.length / 7));
+// ---------------------------------------------------------------------------
+// 4. Step small multiples: two measures on different scales share an x axis
+//    (never a dual-axis plot). Used for controller cost vs evidence sufficiency.
+// ---------------------------------------------------------------------------
+export interface StepPoint {
+  label: string;
+  cumulativeCost: number;
+  sufficiency: number | null;
+}
+
+interface StepSmallMultiplesProps {
+  steps: StepPoint[];
+  selectedIndex?: number | null;
+  onSelect?: (index: number) => void;
+}
+
+export function StepSmallMultiples({ steps, selectedIndex = null, onSelect }: StepSmallMultiplesProps) {
+  const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [surfaceRef, width] = useMeasuredWidth(640);
+  if (steps.length === 0) return <EmptyChart height={120} message="No operator steps recorded yet." />;
+
+  const pad = { left: 64, right: 56 };
+  const panelH = 72;
+  const gap = 28;
+  const plotW = Math.max(100, width - pad.left - pad.right);
+  const x = (i: number) => pad.left + (steps.length === 1 ? plotW / 2 : (i / (steps.length - 1)) * plotW);
+  const costMax = niceTicks(0, Math.max(1e-6, ...steps.map((s) => s.cumulativeCost)), 2).slice(-1)[0];
+  const active = hoverIdx ?? selectedIndex;
+
+  const panels = [
+    {
+      title: "Cumulative cost",
+      color: series[0],
+      max: costMax,
+      value: (s: StepPoint) => s.cumulativeCost,
+      fmt: (v: number) => `$${v.toFixed(v < 0.01 ? 4 : 3)}`,
+    },
+    {
+      title: "Evidence sufficiency",
+      color: series[2],
+      max: 1,
+      value: (s: StepPoint) => s.sufficiency,
+      fmt: (v: number) => v.toFixed(2),
+    },
+  ];
+  const height = panels.length * panelH + (panels.length - 1) * gap + 24;
 
   return (
     <div ref={surfaceRef} className="relative w-full select-none">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-        <div className="flex flex-wrap items-center gap-4 text-ink-secondary">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-[#23261d]" />
-            Observed calls
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block w-4 border-t-2 border-dashed border-[#56661a]" />
-            Holt-Winters forecast
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-3.5 rounded-sm border border-[#56661a]/40 bg-[#56661a]/20" />
-            90% conformal band
-          </span>
-        </div>
-        {hoverIdx !== null && combined[hoverIdx] && (
-          <div className="rounded-lg border border-paper-line bg-paper-elevated px-2.5 py-0.5 font-mono text-[11px] text-ink-primary">
-            {combined[hoverIdx].date}:{" "}
-            <strong>{combined[hoverIdx].value.toFixed(2)}</strong> {unit}
-            {combined[hoverIdx].kind === "forecast" && (
-              <span className="ml-1.5 text-ink-muted">
-                [{combined[hoverIdx].lower.toFixed(2)} – {combined[hoverIdx].upper.toFixed(2)}]
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
       <svg
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full overflow-visible"
+        className="block w-full overflow-visible"
+        role="img"
+        aria-label="Cumulative controller cost and evidence sufficiency by operator step"
         onMouseLeave={() => setHoverIdx(null)}
       >
-        {yTicks.map((tick, i) => {
-          const y = getY(tick);
+        {panels.map((panel, pi) => {
+          const top = pi * (panelH + gap);
+          const y = (v: number) => top + panelH - (v / panel.max) * panelH;
+          const pts = steps
+            .map((s, i) => ({ i, v: panel.value(s) }))
+            .filter((p): p is { i: number; v: number } => p.v !== null && Number.isFinite(p.v));
+          const path = pts.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+          const last = pts[pts.length - 1];
           return (
-            <g key={i}>
-              <line
-                x1={pad.left}
-                y1={y}
-                x2={pad.left + plotW}
-                y2={y}
-                stroke="#e4dfd3"
-                strokeDasharray="3 3"
-              />
-              <text
-                x={pad.left - 8}
-                y={y + 3}
-                textAnchor="end"
-                className="fill-[#7c796e] font-mono text-[10px]"
-              >
-                {tick.toFixed(tick >= 10 ? 0 : 1)}
+            <g key={panel.title}>
+              <text x={0} y={top + 12} fill={ink.secondary} fontSize={12} fontWeight={500} fontFamily={chart.font}>
+                {panel.title}
               </text>
+              <line x1={pad.left} x2={pad.left + plotW} y1={top} y2={top} stroke={chart.grid} />
+              <line x1={pad.left} x2={pad.left + plotW} y1={top + panelH} y2={top + panelH} stroke={surface.lineStrong} />
+              <text x={pad.left - 8} y={top + 4} textAnchor="end" fill={chart.axisText} fontSize={10} fontFamily={chart.font}>
+                {panel.fmt(panel.max)}
+              </text>
+              <text x={pad.left - 8} y={top + panelH + 4} textAnchor="end" fill={chart.axisText} fontSize={10} fontFamily={chart.font}>
+                0
+              </text>
+              {path && <path d={path} fill="none" stroke={panel.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />}
+              {pts.map((p) => (
+                <circle
+                  key={p.i}
+                  cx={x(p.i)}
+                  cy={y(p.v)}
+                  r={active === p.i ? 5 : 4}
+                  fill={panel.color}
+                  stroke={surface.card}
+                  strokeWidth={2}
+                />
+              ))}
+              {last && (
+                <text x={pad.left + plotW + 10} y={y(last.v) + 4} fill={ink.primary} fontSize={12} fontWeight={600} fontFamily={chart.font}>
+                  {panel.fmt(last.v)}
+                </text>
+              )}
+              {active !== null && panel.value(steps[active]) !== null && (
+                <text
+                  x={x(active)}
+                  y={y(panel.value(steps[active]) as number) - 10}
+                  textAnchor="middle"
+                  fill={ink.primary}
+                  fontSize={11}
+                  fontWeight={600}
+                  fontFamily={chart.font}
+                >
+                  {panel.fmt(panel.value(steps[active]) as number)}
+                </text>
+              )}
             </g>
           );
         })}
-
-        {obsCount > 0 && forecast.length > 0 && (
-          <line
-            x1={getX(obsCount - 1)}
-            y1={pad.top}
-            x2={getX(obsCount - 1)}
-            y2={pad.top + plotH}
-            stroke="#c9c2b2"
-            strokeDasharray="2 3"
-          />
-        )}
-
-        {bandPolygon && (
-          <polygon points={bandPolygon} fill="rgba(86, 102, 26, 0.16)" />
-        )}
-
-        {obsPath && (
-          <path d={obsPath} fill="none" stroke="#23261d" strokeWidth={2.1} />
-        )}
-
-        {fcLinePath && (
-          <path
-            d={fcLinePath}
-            fill="none"
-            stroke="#56661a"
-            strokeWidth={2.2}
-            strokeDasharray="5 4"
-          />
-        )}
-
-        {combined.map((pt, i) => (
-          <g key={`${pt.date}-${i}`}>
-            {(i % labelStep === 0 || i === combined.length - 1) && (
-              <text
-                x={getX(i)}
-                y={pad.top + plotH + 18}
-                textAnchor="middle"
-                className="fill-[#7c796e] font-mono text-[10px]"
-              >
-                {pt.date.slice(5)}
-              </text>
-            )}
-            <circle
-              cx={getX(i)}
-              cy={getY(pt.value)}
-              r={hoverIdx === i ? 4.5 : 2.6}
-              fill={pt.kind === "observed" ? "#23261d" : "#56661a"}
-              stroke="#fbfaf6"
-              strokeWidth={1.2}
-            />
-            <rect
-              x={getX(i) - plotW / Math.max(2, combined.length * 2)}
-              y={pad.top}
-              width={plotW / Math.max(1, combined.length)}
-              height={plotH}
-              fill="transparent"
-              className="cursor-crosshair"
-              onMouseEnter={() => setHoverIdx(i)}
-            />
-          </g>
+        {steps.map((s, i) => (
+          <text
+            key={`x-${i}`}
+            x={x(i)}
+            y={height - 4}
+            textAnchor="middle"
+            fill={active === i ? ink.primary : chart.axisText}
+            fontSize={10.5}
+            fontWeight={active === i ? 600 : 400}
+            fontFamily={chart.mono}
+          >
+            {s.label}
+          </text>
         ))}
-
-        {hoverIdx !== null && combined[hoverIdx] && (
-          <line
-            x1={getX(hoverIdx)}
-            y1={pad.top}
-            x2={getX(hoverIdx)}
-            y2={pad.top + plotH}
-            stroke="#56661a"
-            strokeWidth={1}
-            strokeDasharray="3 3"
-            className="pointer-events-none"
-          />
+        {active !== null && (
+          <line x1={x(active)} x2={x(active)} y1={0} y2={height - 18} stroke={surface.lineStrong} pointerEvents="none" />
         )}
+        {steps.map((_, i) => {
+          const band = steps.length === 1 ? plotW : plotW / (steps.length - 1);
+          return (
+            <rect
+              key={`hit-${i}`}
+              x={x(i) - band / 2}
+              y={0}
+              width={band}
+              height={height}
+              fill="transparent"
+              className={onSelect ? "cursor-pointer" : undefined}
+              onMouseEnter={() => setHoverIdx(i)}
+              onClick={() => onSelect?.(i)}
+            />
+          );
+        })}
       </svg>
     </div>
   );

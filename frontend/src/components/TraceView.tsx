@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GitCommitHorizontal, RefreshCw } from "lucide-react";
 import { asciApi } from "../api/client";
+import { StepSmallMultiples } from "./charts/Charts";
 import type { OperatorTraceEntry, PlanResponse } from "../types/asci";
 
 interface TraceViewProps {
@@ -27,11 +28,18 @@ export function TraceView({ planResponse }: TraceViewProps) {
     setSelectedStep(null);
   }, [activeSessionId]);
 
+  // Live-poll only while the active plan is still running; a finished or looked-up session is
+  // fetched once. Errors back off (1s -> 2s -> 4s ... max 15s) instead of hammering the API.
+  const planStatus = planResponse?.status ?? "";
+  const planRunning =
+    !loadedSessionId && !!activeSessionId && !["COMPLETED", "ESCALATED", "FAILED"].includes(planStatus);
   useEffect(() => {
     if (!sessionId || !autoRefresh) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
+    let delay = 1000;
     const poll = async () => {
+      let ok = true;
       try {
         const items = await asciApi.getSessionTraces(sessionId);
         if (!cancelled) {
@@ -39,25 +47,32 @@ export function TraceView({ planResponse }: TraceViewProps) {
           setError(null);
         }
       } catch (err) {
+        ok = false;
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
       } finally {
-        if (!cancelled) timer = setTimeout(poll, 1000);
+        if (!cancelled && (planRunning || !ok)) {
+          delay = ok ? 1000 : Math.min(15000, delay * 2);
+          timer = setTimeout(poll, delay);
+        }
       }
     };
     void poll();
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [sessionId, autoRefresh]);
+  }, [sessionId, autoRefresh, planRunning]);
 
   const totalDurationMs = traces.reduce((acc, item) => acc + item.duration_ms, 0);
   const totalCost = traces.reduce((acc, item) => acc + item.cost, 0);
   const inspected = traces.find(t => t.step_index === selectedStep) ?? traces[traces.length - 1];
   let cumulative = 0;
-  const points = traces.map((item, index) => {
+  const steps = traces.map((item) => {
     cumulative += item.cost;
-    return { x: 30 + index * 640 / Math.max(1, traces.length - 1),
-      costY: 170 - 140 * cumulative / Math.max(totalCost, 0.000001),
-      gainY: item.metrics?.sufficiency_after === undefined ? null : 170 - 140 * item.metrics.sufficiency_after };
+    return {
+      label: `#${item.step_index}`,
+      cumulativeCost: cumulative,
+      sufficiency: item.metrics?.sufficiency_after ?? null,
+    };
   });
+  const inspectedIndex = inspected ? traces.indexOf(inspected) : null;
 
   const handleFetchTrace = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,7 +117,7 @@ export function TraceView({ planResponse }: TraceViewProps) {
             <button
               type="submit"
               disabled={loading || (!lookupSessionId && !activeSessionId)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#1B1B18] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition shadow-xs dark:bg-accent-cyan dark:text-[#1B1B18] dark:hover:bg-cyan-400"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-ink-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50 transition shadow-xs dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               <span>Load Session</span>
@@ -185,19 +200,17 @@ export function TraceView({ planResponse }: TraceViewProps) {
           <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={autoRefresh}
             onChange={e => setAutoRefresh(e.target.checked)} />Live refresh</label>
         </div>
-        <p className="mt-1 text-xs text-light-text-secondary dark:text-dark-text-secondary">
-          Blue: cumulative compute cost (0–${totalCost.toFixed(4)}). Green: graded evidence sufficiency (0–1).
-          Sufficiency measures coverage; it is not a probability of correctness. Select a step to inspect it.
+        <p className="mt-1 text-xs text-ink-secondary">
+          Two measures on separate scales, aligned by step. Sufficiency measures evidence coverage; it is not a
+          probability of correctness. Total cost ${totalCost.toFixed(4)}. Click a step to inspect it.
         </p>
-        <svg viewBox="0 0 710 200" role="img" aria-label="Cumulative operator cost and measured evidence sufficiency" className="mt-3 w-full max-h-56">
-          <path d="M30 20 V170 H685" fill="none" stroke="currentColor" opacity="0.25" />
-          <polyline points={points.map(p => `${p.x},${p.costY}`).join(" ")} fill="none" stroke="#56661A" strokeWidth="2" />
-          {points.map((p, idx) => <g key={idx}>
-            <circle cx={p.x} cy={p.costY} r="5" fill="#56661A" />
-            {p.gainY !== null && <circle cx={p.x} cy={p.gainY} r="5" fill="#2F7A4D"><title>Sufficiency {traces[idx].metrics?.sufficiency_after}</title></circle>}
-            <text x={p.x} y="190" textAnchor="middle" fill="currentColor" fontSize="11">{traces[idx].step_index}</text>
-          </g>)}
-        </svg>
+        <div className="mt-4">
+          <StepSmallMultiples
+            steps={steps}
+            selectedIndex={inspectedIndex}
+            onSelect={(i) => setSelectedStep(traces[i].step_index)}
+          />
+        </div>
         <label className="text-xs">Inspect step
           <select className="ml-2 rounded border border-light-border bg-light-surface-subtle p-1 dark:bg-dark-surface dark:border-dark-border"
             value={inspected?.step_index ?? ""} onChange={e => setSelectedStep(Number(e.target.value))}>
