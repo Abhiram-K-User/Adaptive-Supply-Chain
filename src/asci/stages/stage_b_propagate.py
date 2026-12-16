@@ -193,7 +193,7 @@ def propagate_graph_context_tier2(
         routes = plant_routes.get(plant.id, [])
         if not routes:
             continue
-        demand = float(plant.daily_demand_teu or 500.0)
+        demand = float(plant.daily_demand_teu if plant.daily_demand_teu is not None else 500.0)
         # Baseline flow splits across top-2 shortest corridors for each plant
         primary_routes = routes[:2]
         inv_costs = [1.0 / max(0.5, t) for t, _ in primary_routes]
