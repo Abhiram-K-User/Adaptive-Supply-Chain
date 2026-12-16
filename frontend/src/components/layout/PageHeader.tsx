@@ -66,22 +66,18 @@ interface PageHeaderProps {
 }
 
 export function PageHeader({ tab, aside }: PageHeaderProps) {
-  const meta = PAGE_META[tab] ?? PAGE_META.overview;
+  const meta = Object.prototype.hasOwnProperty.call(PAGE_META, tab) ? PAGE_META[tab] : PAGE_META.overview;
   const [lead, accent, tail] = meta.title;
   return (
-    <header className="flex flex-wrap items-end justify-between gap-6 pb-6 pt-2">
+    <header className="flex flex-wrap items-end justify-between gap-6 pb-8">
       <div className="max-w-3xl">
-        <div className="eyebrow mb-3">
-          § {meta.index} <span className="mx-1.5 text-ink-muted/60">/</span> {meta.section}
-        </div>
-        <h1 className="display text-[44px] sm:text-[56px]">
+        <div className="section-eyebrow mb-4">{meta.section}</div>
+        <h1 className="display text-[32px] sm:text-[40px] lg:text-[44px]">
           {lead}
-          <em className="italic text-olive-600">{accent}</em>
+          {accent}
           {tail}
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-ink-secondary">
-          {meta.description}
-        </p>
+        <p className="mt-3 max-w-2xl text-[16px] leading-relaxed text-ink-secondary">{meta.description}</p>
       </div>
       {aside && <div className="shrink-0">{aside}</div>}
     </header>

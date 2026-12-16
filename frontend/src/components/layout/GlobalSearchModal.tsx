@@ -40,10 +40,7 @@ export function GlobalSearchModal({
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        onClose();
-      }
+      // Cmd/Ctrl+K toggling lives in App so it can also open the modal.
       if (e.key === "Escape" && isOpen) {
         onClose();
       }

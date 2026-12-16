@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { motionPreset } from "./theme";
 import { asciApi } from "./api/client";
 import { TopNavbar } from "./components/layout/TopNavbar";
 import { PAGE_META, PageHeader } from "./components/layout/PageHeader";
@@ -39,19 +41,38 @@ export function App() {
   const [portActivity, setPortActivity] = useState<PortActivityResponse | null>(null);
   const [dataSources, setDataSources] = useState<DataSourcesResponse | null>(null);
 
-  const [activeTab, setActiveTabState] = useState<ActiveWorkspaceTab>(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    // The simple route finder is the landing page; every other workspace is one tab away.
-    return requested && requested in PAGE_META ? (requested as ActiveWorkspaceTab) : "routes";
-  });
+  const [activeTab, setActiveTabState] = useState<ActiveWorkspaceTab>(tabFromLocation);
+  // Each section is a history entry (?tab=…), so browser back/forward and shared links work.
+  const activeTabRef = useRef(activeTab);
+  activeTabRef.current = activeTab;
   const setActiveTab = useCallback((tab: ActiveWorkspaceTab) => {
-    setActiveTabState(tab);
+    if (activeTabRef.current === tab) return;
     const url = new URL(window.location.href);
     url.searchParams.set("tab", tab);
-    window.history.replaceState(null, "", url);
-    window.scrollTo({ top: 0 });
+    if (tab !== "routes") {
+      url.searchParams.delete("from");
+      url.searchParams.delete("to");
+    }
+    window.history.pushState({ tab }, "", url);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    setActiveTabState(tab);
+  }, []);
+  useEffect(() => {
+    const onPop = () => setActiveTabState(tabFromLocation());
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
   }, []);
   const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
 
@@ -108,9 +129,16 @@ export function App() {
     return list;
   }, []);
 
+  // Only the latest plan request may update state; older responses arriving late are dropped so the
+  // selected event and the displayed plan (and thus the "Approve" target) never get out of sync.
+  const planRequestSeq = useRef(0);
+  const lastGoodPlan = useRef<PlanResponse | null>(null);
+
   const runPlanForEvent = useCallback(
     async (eventId: string, overrideControls?: PlannerControlsState) => {
       const cfg = overrideControls ?? controls;
+      const requestId = ++planRequestSeq.current;
+      const isLatest = () => requestId === planRequestSeq.current;
       setSelectedEventId(eventId);
       setBusy(true);
       setStatusBanner({
@@ -134,6 +162,8 @@ export function App() {
           enable_llm: cfg.enableLlm,
           llm_provider: cfg.llmProvider,
         });
+        if (!isLatest()) return;
+        lastGoodPlan.current = res;
         setPlanResponse(res);
         setStatusBanner({
           message: `Completed ${res.session_id} (${res.status}) · Policy: ${cfg.controllerMode} · Verifier: ${
@@ -142,12 +172,18 @@ export function App() {
           kind: res.verification?.passed ? "ok" : "err",
         });
       } catch (err) {
+        if (!isLatest()) return;
+        // Restore the last good plan instead of leaving the PERCEIVED placeholder on screen.
+        if (lastGoodPlan.current) {
+          setPlanResponse(lastGoodPlan.current);
+          setSelectedEventId(lastGoodPlan.current.event_id);
+        }
         setStatusBanner({
           message: `Plan error: ${err instanceof Error ? err.message : String(err)}`,
           kind: "err",
         });
       } finally {
-        setBusy(false);
+        if (isLatest()) setBusy(false);
       }
     },
     [controls]
@@ -498,8 +534,9 @@ export function App() {
   ).length;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="min-h-screen w-full text-ink-primary">
-      <div className="flex min-w-0 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-col">
         <TopNavbar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
@@ -517,7 +554,15 @@ export function App() {
           busy={busy}
         />
 
-        <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 pb-16 pt-8 sm:px-6">
+        <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-20 pt-10 sm:px-6 lg:px-8">
+          <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={activeTab}
+            initial={motionPreset.page.initial}
+            animate={motionPreset.page.animate}
+            exit={motionPreset.page.exit}
+            transition={motionPreset.page.transition}
+          >
           <PageHeader tab={activeTab} />
           {activeTab === "routes" && (
             <RoutePlannerView
@@ -617,12 +662,16 @@ export function App() {
               dataSources={dataSources}
             />
           )}
+          </motion.div>
+          </AnimatePresence>
         </main>
 
-        <footer className="mx-auto w-full max-w-[1480px] border-t border-paper-line px-4 py-6 sm:px-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 font-mono text-[11px] text-ink-muted">
-            <span>ASCI v{health?.version ?? "3.0"} · {health?.corridor ?? "India automotive logistics network"}</span>
-            <span>OR-Tools + HiGHS · L1–L3 verifier · cited briefings</span>
+        <footer className="border-t border-paper-line bg-white">
+          <div className="mx-auto flex w-full max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-6 text-[12px] text-ink-muted sm:px-6 lg:px-8">
+            <span>
+              ASCI v{health?.version ?? "3.0"} · {health?.corridor ?? "India automotive logistics network"}
+            </span>
+            <span className="font-mono text-[11px]">OR-Tools + HiGHS · L1–L3 verifier · cited briefings</span>
           </div>
         </footer>
       </div>
@@ -663,7 +712,16 @@ export function App() {
         mitigatingEventId={mitigatingEventId}
       />
     </div>
+    </MotionConfig>
   );
+}
+
+function tabFromLocation(): ActiveWorkspaceTab {
+  const requested = new URLSearchParams(window.location.search).get("tab");
+  // The simple route finder is the landing page; every other workspace is one tab away.
+  return requested && Object.prototype.hasOwnProperty.call(PAGE_META, requested)
+    ? (requested as ActiveWorkspaceTab)
+    : "routes";
 }
 
 export default App;

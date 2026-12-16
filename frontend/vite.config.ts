@@ -19,7 +19,11 @@ export default defineConfig({
       "/decisions": "http://127.0.0.1:8000",
       "/traces": "http://127.0.0.1:8000",
       "/whatif": "http://127.0.0.1:8000",
-      "/outcomes": "http://127.0.0.1:8000"
+      "/outcomes": "http://127.0.0.1:8000",
+      "/routes": "http://127.0.0.1:8000",
+      "/ports": "http://127.0.0.1:8000",
+      "/sources": "http://127.0.0.1:8000",
+      "/telemetry": "http://127.0.0.1:8000"
     }
   }
 });
