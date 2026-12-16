@@ -64,6 +64,13 @@ class PipelineConfig(BaseModel):
         default=2,
         description="Propagation model tier: 1=BFS hop-decay, 2=dynamic BPR load redistribution, 3=PyTorch GNN cascade",
     )
+    evidence_time_cutoff: bool = Field(
+        default=True,
+        description=(
+            "Only retrieve evidence published on or before the event date. Prevents hindsight leakage "
+            "(e.g. post-event analyses) when replaying historical disruptions."
+        ),
+    )
     scenario_sampling_mode: Literal["discrete_3", "monte_carlo"] = Field(
         default="discrete_3",
         description="Scenario generation strategy: discrete_3 (classic) or monte_carlo (empirical bootstrap CVaR)",

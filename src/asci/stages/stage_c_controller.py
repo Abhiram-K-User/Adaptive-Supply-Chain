@@ -57,6 +57,21 @@ from asci.uskl.vector_store import SemanticVectorStore
 logger = logging.getLogger(__name__)
 
 
+def _merge_top_k(existing: list[EvidenceItem], new: list[EvidenceItem], k: int) -> list[EvidenceItem]:
+    """
+    Union two evidence lists (deduplicated by citation, keeping the higher score) and keep the top-k by
+    relevance. Appending then truncating made REWRITE_QUERY a no-op whenever the first pass already
+    held k (weak) documents, because the newly found passages were always cut off.
+    """
+    best: dict[str, EvidenceItem] = {}
+    for doc in [*existing, *new]:
+        prev = best.get(doc.citation_id)
+        if prev is None or doc.relevance_score > prev.relevance_score:
+            best[doc.citation_id] = doc
+    ranked = sorted(best.values(), key=lambda d: (-d.relevance_score, d.citation_id))
+    return ranked[:k]
+
+
 @dataclass
 class _StageCEpisodeContext:
     """Mutable working accumulator inside a single Stage C controller execution."""
@@ -65,6 +80,7 @@ class _StageCEpisodeContext:
     primary_entity_name: str
     primary_entity_region: str
     as_of_date: str
+    date_to: str | None = None
     retrieved_docs: list[EvidenceItem] = field(default_factory=list)
     sufficiency: float = 0.0
     best_rel: float = 0.0
@@ -262,15 +278,11 @@ class StageCController:
             entity_ids=entity_filter,
             min_trust_tier=TrustTier.TIER_B,
             as_of_date=ctx.as_of_date,
+            date_to=ctx.date_to,
             limit=3,
         )
         if history.last_rewritten and ctx.retrieved_docs:
-            seen_cits = {d.citation_id for d in ctx.retrieved_docs}
-            for doc in fetched:
-                if doc.citation_id not in seen_cits:
-                    ctx.retrieved_docs.append(doc)
-                    seen_cits.add(doc.citation_id)
-            ctx.retrieved_docs = ctx.retrieved_docs[:3]
+            ctx.retrieved_docs = _merge_top_k(ctx.retrieved_docs, fetched, k=3)
         else:
             ctx.retrieved_docs = fetched
 
@@ -369,6 +381,7 @@ class StageCController:
             region=ctx.primary_entity_region,
             min_trust_tier=TrustTier.TIER_B,
             as_of_date=ctx.as_of_date,
+            date_to=ctx.date_to,
             limit=3,
         )
         if not broadened and not ctx.retrieved_docs:
@@ -376,20 +389,17 @@ class StageCController:
                 query_text=broadened_query,
                 region=ctx.primary_entity_region,
                 as_of_date=ctx.as_of_date,
+                date_to=ctx.date_to,
                 limit=3,
             )
         if not broadened and not ctx.retrieved_docs:
             broadened = self.vector_store.query(
                 query_text=f"{event.event_type.value} port rail corridor diversion",
                 as_of_date=ctx.as_of_date,
+                date_to=ctx.date_to,
                 limit=3,
             )
-        seen_cits = {d.citation_id for d in ctx.retrieved_docs}
-        for doc in broadened:
-            if doc.citation_id not in seen_cits:
-                ctx.retrieved_docs.append(doc)
-                seen_cits.add(doc.citation_id)
-        ctx.retrieved_docs = ctx.retrieved_docs[:3]
+        ctx.retrieved_docs = _merge_top_k(ctx.retrieved_docs, broadened, k=3)
         ctx.sufficiency, ctx.best_rel = self._grade_evidence(
             ctx.retrieved_docs, event, query_text=broadened_query
         )
@@ -704,6 +714,7 @@ class StageCController:
             primary_entity_name=primary_ent.name,
             primary_entity_region=primary_ent.region,
             as_of_date=as_of_date,
+            date_to=as_of_date if cfg.evidence_time_cutoff else None,
         )
         history = ControllerHistory()
 
