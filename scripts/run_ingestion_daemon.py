@@ -14,6 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from asci.ingestion.daemon import IngestionDaemon  # noqa: E402
+from asci.utils.net import use_system_trust_store  # noqa: E402
+
+use_system_trust_store()
 
 
 def main(argv: list[str] | None = None) -> int:
