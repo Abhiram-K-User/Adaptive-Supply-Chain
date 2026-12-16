@@ -71,3 +71,4 @@ artifacts/
 # Report generation temp artifacts
 scripts/.mplconfig/
 scripts/.report_assets/
+logs/
