@@ -17,7 +17,11 @@ from datetime import UTC, datetime
 
 import networkx as nx
 import numpy as np
-from ortools.linear_solver import pywraplp
+
+try:
+    from ortools.linear_solver import pywraplp
+except ImportError:  # OR-Tools >= 10 moved the legacy wrapper under linear_solver.python
+    from ortools.linear_solver.python import pywraplp
 from scipy.optimize import linprog
 
 from asci.core.contracts import OperatorResult, PipelineConfig
@@ -148,9 +152,9 @@ class StageDOptimiserAndVerifier:
         plant_covers: dict[str, float] = {}
         for pid in plants:
             ent = self.registry.get(pid)
-            tot_dem = float(ent.daily_demand_teu or 500.0)
+            tot_dem = float(ent.daily_demand_teu if ent.daily_demand_teu is not None else 500.0)
             plant_totals[pid] = tot_dem
-            plant_covers[pid] = float(ent.days_of_cover or 4.0)
+            plant_covers[pid] = float(ent.days_of_cover if ent.days_of_cover is not None else 4.0)
             dem_by_comm: dict[str, float] = {}
             accum = 0.0
             for idx, (c_name, c_share, _) in enumerate(comm_spec):
@@ -227,39 +231,62 @@ class StageDOptimiserAndVerifier:
         )
 
     def evaluate_plan(self, state: PipelineState, cfg: PipelineConfig,
-                      plan: MitigationPlan, scenarios: list[Scenario]) -> list[dict]:
+                      plan: MitigationPlan, scenarios: list[Scenario],
+                      recourse: str = "none") -> list[dict]:
         """Score a fixed allocation under held-out scenarios using the LP cost model.
 
-        Scenario capacity excess incurs the same soft spill penalty as optimization;
-        it is reported separately from base unmet demand. This is model regret,
-        not a physical dispatch/queue simulator or an assumed rerouting recourse.
+        recourse="none" (default): the plan is executed as written. Capacity excess incurs the same soft
+        spill penalty as optimization and is reported separately from base unmet demand; unmet demand
+        does not depend on the scenario. This is model regret, not a dispatch/queue simulator.
+
+        recourse="capacity_capped": each allocation is scaled down by the tightest realised capacity on
+        its path (pro rata across allocations sharing a node), so flow that cannot pass becomes unmet
+        demand and line-stop exposure in that scenario. No rerouting is assumed (a lower bound on what a
+        planner could recover), but outcomes now respond to the capacity that actually materialises.
         """
+        if recourse not in ("none", "capacity_capped"):
+            raise ValueError(f"Unknown recourse model: {recourse}")
         inst = self._build_lp_instance(state, cfg)
-        delivered: dict[tuple[str, str], float] = defaultdict(float)
         outgoing: dict[str, float] = defaultdict(float)
         for allocation in plan.allocations:
-            delivered[(allocation.destination_id, allocation.commodity)] += allocation.flow_teu
             for node in allocation.path[:-1]:
                 outgoing[node] += allocation.flow_teu
-        shortfalls = {pid: {name: max(0.0, demand - delivered[(pid, name)])
-                            for name, demand in demands.items()}
-                      for pid, demands in inst.plant_demands.items()}
         transport = sum(a.total_cost for a in plan.allocations)
-        unmet_cost = sum(shortfalls[pid][name] * _UNMET_PENALTY_PER_TEU * weight
-                         for pid in inst.plants for name, weight in inst.commodities)
+
+        def shortfalls_for(ratio_by_node: dict[str, float]) -> dict[str, dict[str, float]]:
+            delivered: dict[tuple[str, str], float] = defaultdict(float)
+            for allocation in plan.allocations:
+                ratio = min((ratio_by_node.get(n, 1.0) for n in allocation.path[:-1]), default=1.0)
+                delivered[(allocation.destination_id, allocation.commodity)] += allocation.flow_teu * ratio
+            return {pid: {name: max(0.0, demand - delivered[(pid, name)])
+                          for name, demand in demands.items()}
+                    for pid, demands in inst.plant_demands.items()}
+
+        base_shortfalls = shortfalls_for({})
         results = []
         for scenario in scenarios:
-            spill = sum(max(0.0, outgoing[nid] - float(inst.node_caps[nid]) * multiplier)
-                        for nid, multiplier in scenario.capacity_multipliers.items()
-                        if nid in inst.node_caps and inst.node_caps[nid] is not None)
+            realised_caps = {nid: float(inst.node_caps[nid]) * multiplier
+                             for nid, multiplier in scenario.capacity_multipliers.items()
+                             if nid in inst.node_caps and inst.node_caps[nid] is not None}
+            spill = sum(max(0.0, outgoing[nid] - cap) for nid, cap in realised_caps.items())
+            if recourse == "capacity_capped":
+                ratios = {nid: min(1.0, cap / outgoing[nid]) for nid, cap in realised_caps.items() if outgoing[nid] > 0}
+                shortfalls = shortfalls_for(ratios)
+                spill_penalty = 0.0  # excess flow is now counted as unmet demand instead
+            else:
+                shortfalls = base_shortfalls
+                spill_penalty = spill * _SCENARIO_SPILL_PENALTY_PER_TEU
+            unmet_cost = sum(shortfalls[pid][name] * _UNMET_PENALTY_PER_TEU * weight
+                             for pid in inst.plants for name, weight in inst.commodities)
             stops = {pid: max(0.0, scenario.duration_days * sum(shortfalls[pid].values()) /
                               max(1.0, inst.plant_totals[pid]) - inst.plant_covers[pid]) for pid in inst.plants}
             results.append({"scenario_id": scenario.scenario_id, "probability": scenario.probability,
-                            "cost": transport + unmet_cost + spill * _SCENARIO_SPILL_PENALTY_PER_TEU
+                            "cost": transport + unmet_cost + spill_penalty
                             + sum(stops.values()) * inst.line_stop_penalty_per_day,
                             "unmet_demand_teu": sum(sum(x.values()) for x in shortfalls.values()),
                             "scenario_spill_teu": spill, "line_stop_days": sum(stops.values()),
-                            "line_stop_plants": sum(x > 1e-6 for x in stops.values())})
+                            "line_stop_plants": sum(x > 1e-6 for x in stops.values()),
+                            "recourse": recourse})
         return results
 
     def _compute_cvar_scalar(
@@ -476,7 +503,9 @@ class StageDOptimiserAndVerifier:
                     objective.SetCoefficient(etas[si], w * prob_s / tail_denom)
 
         status_code = solver.Solve()
-        if status_code not in (pywraplp.Solver.OPTIMAL, pywraplp.Solver.FEASIBLE):
+        # FEASIBLE means "not proven optimal" for an LP; treating it as optimal would make the
+        # dual-solver agreement check compare a non-optimum against HiGHS.
+        if status_code != pywraplp.Solver.OPTIMAL:
             return _SolvedLPResult(
                 solver_name="OR_TOOLS",
                 feasible=False,
@@ -1023,7 +1052,7 @@ class StageDOptimiserAndVerifier:
         total_demand_int = 0
         plant_demands_int: dict[str, int] = {}
         for p in plants:
-            d_int = int(round((p.daily_demand_teu or 500.0) * _FLOW_SCALE))
+            d_int = int(round(((p.daily_demand_teu if p.daily_demand_teu is not None else 500.0)) * _FLOW_SCALE))
             plant_demands_int[p.id] = d_int
             total_demand_int += d_int
 
@@ -1470,7 +1499,7 @@ class StageDOptimiserAndVerifier:
         # 2.3 Per-Commodity Flow Conservation, Terminal Type Grounding & Per-Plant Demand Reconciliation
         port_ids = {e.id for e in self.registry.get_by_type(EntityType.PORT)}
         plants = self.registry.get_by_type(EntityType.PLANT)
-        plant_demand_map = {p.id: float(p.daily_demand_teu or 500.0) for p in plants}
+        plant_demand_map = {p.id: float(p.daily_demand_teu if p.daily_demand_teu is not None else 500.0) for p in plants}
 
         conservation_errors: list[str] = []
         origin_outflows: dict[str, float] = defaultdict(float)
@@ -1635,6 +1664,14 @@ class StageDOptimiserAndVerifier:
                                 f"HiGHS={round(highs_res.objective_value, 2)}, "
                                 f"plan={round(candidate_plan.objective_cost, 2)}"
                             ),
+                            # Always record the gap: benchmarks aggregate rel_diff_pct, and omitting it
+                            # on FAIL made the worst disagreements read as 0.0.
+                            metrics={
+                                "ortools_objective": round(ortools_res.objective_value, 2),
+                                "highs_objective": round(highs_res.objective_value, 2),
+                                "rel_diff_pct": round(rel_pct, 6),
+                                "cheated_lower_bound": bool(cheated_lower_bound),
+                            },
                         )
                     )
                     failed_checks.append("L2:DUAL_SOLVER_AGREEMENT")
@@ -1706,7 +1743,7 @@ class StageDOptimiserAndVerifier:
             if metric.time_to_line_stop_days >= cfg.line_stop_margin_days:
                 continue
             plant = self.registry.get(metric.plant_id)
-            demand = float(plant.daily_demand_teu or 500.0)
+            demand = float(plant.daily_demand_teu if plant.daily_demand_teu is not None else 500.0)
             shortfall = demand - dest_inflows.get(metric.plant_id, 0.0)
             if shortfall <= 0.5:
                 continue
