@@ -63,3 +63,27 @@ def test_control_rollouts_and_risk_holdout_integrate():
     assert len(control["records"]) == 10
     assert all("oracle_costs" in r and len(r["holdout_scenarios"]) == 3 for r in control["records"])
     assert set(risk["summary"]) == {"DETERMINISTIC", "CVAR"}
+
+
+def test_capacity_capped_recourse_responds_to_realised_capacity():
+    """Under capped recourse, a deeper capacity cut can only add unmet demand; without recourse it cannot change it."""
+    cfg = PipelineConfig(network_scale="v0_core", risk_mode="EXPECTED_COST")
+    pipe = WalkingSkeletonPipeline.from_config(cfg)
+    try:
+        event = event_fixture(severity=.9)
+        state = PipelineState(session_id="RECOURSE", event=event)
+        state, _ = pipe.stage_b.run(state, cfg, random.Random(42))
+        scenarios = holdouts(event, AblationConfig(cases=2))
+        state = state.model_copy(update={"scenario_set": scenarios})
+        instance = pipe.stage_d._build_lp_instance(state, cfg)
+        plan = pipe.stage_d._decompose_lp_to_plan(state, cfg, instance, pipe.stage_d._solve_with_ortools(instance))
+        busiest = max({n for a in plan.allocations for n in a.path[:-1]},
+                      key=lambda n: sum(a.flow_teu for a in plan.allocations if n in a.path[:-1]))
+        mild = scenarios[0].model_copy(update={"capacity_multipliers": {busiest: 0.9}})
+        harsh = scenarios[0].model_copy(update={"capacity_multipliers": {busiest: 0.05}})
+        none = pipe.stage_d.evaluate_plan(state, cfg, plan, [mild, harsh])
+        capped = pipe.stage_d.evaluate_plan(state, cfg, plan, [mild, harsh], recourse="capacity_capped")
+        assert none[0]["unmet_demand_teu"] == pytest.approx(none[1]["unmet_demand_teu"])
+        assert capped[1]["unmet_demand_teu"] > capped[0]["unmet_demand_teu"] >= none[0]["unmet_demand_teu"] - 1e-6
+    finally:
+        close_pipeline(pipe)

@@ -102,8 +102,13 @@ def test_routes_lists_alternatives_with_disruptions(monkeypatch):
                                       "trust_tier": "TIER_B", "enable_llm": False}).json()
     assert ev["affected_entity_ids"] == ["PORT_MUNDRA"]  # no look-alike fuzzy match ("Madras Port")
     hit = client.get("/routes", params={"source": "PORT_MUNDRA", "destination": "PLANT_MARUTI_MANESAR"}).json()
-    assert all(r["status"] in ("DISRUPTED", "SEVERE") for r in hit["routes"])
-    assert hit["routes"][0]["disruptions"][0]["event_id"] == ev["event_id"]
+    # A disruption at the source hits every route equally: it is reported once as an endpoint
+    # disruption and does not drive ranking; routes compete on the stops they can avoid.
+    assert [d["event_id"] for d in hit["endpoint_disruptions"]] == [ev["event_id"]]
+    assert all(d["at"] != "PORT_MUNDRA" for r in hit["routes"] for d in r["disruptions"])
+    assert hit["routes"][0]["recommended"] is True and hit["recommendation"]["index"] == 0
+    exposures = [r["disruption_exposure"] for r in hit["routes"]]
+    assert exposures == sorted(exposures)
     # A route that avoids Mundra stays clear.
     other = client.get("/routes", params={"source": "PORT_JNPA", "destination": "PLANT_MARUTI_MANESAR"}).json()
     assert other["routes"][0]["status"] == "CLEAR"
