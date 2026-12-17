@@ -303,7 +303,11 @@ export function App() {
         raw_headline: cfg.headline,
         raw_text: cfg.rawText,
         trust_tier: cfg.trustTier,
+        primary_entity_id: cfg.primaryEntityId ?? undefined,
         affected_entity_ids: cfg.affectedEntityIds,
+        event_type: cfg.eventType ?? undefined,
+        severity: cfg.severity ?? undefined,
+        estimated_duration_days: cfg.estimatedDurationDays ?? undefined,
         enable_llm: cfg.enableLlm,
         llm_provider: cfg.llmProvider,
       });
@@ -532,6 +536,10 @@ export function App() {
   const activeDisruptionCount = events.filter(
     (e) => e.status === "NEW" || e.status === "UPDATED"
   ).length;
+  const activeEvent =
+    events.find((e) => e.event_id === (planResponse?.event_id ?? selectedEventId)) ??
+    pickTopActiveEvent(events) ??
+    null;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -578,6 +586,7 @@ export function App() {
               entities={entities}
               baseEdges={baseEdges}
               events={events}
+              activeEvent={activeEvent}
               planResponse={planResponse}
               portActivity={portActivity}
               statusBanner={statusBanner}
@@ -594,6 +603,7 @@ export function App() {
               entities={entities}
               baseEdges={baseEdges}
               events={events}
+              activeEvent={activeEvent}
               planResponse={planResponse}
               onSelectNode={setInspectedNodeId}
               onSelectEntity={(ent) => {
@@ -628,7 +638,7 @@ export function App() {
               onOpenOptimizationTab={() => setActiveTab("optimization")}
               controls={controls}
               onChangeControls={updateControls}
-              onIngestAndPlan={() => void handleIngestAndPlan()}
+              onIngestAndPlan={(override) => void handleIngestAndPlan(override)}
               onPollLive={() => void handlePollLive()}
               busy={busy}
               mitigatingEventId={mitigatingEventId}

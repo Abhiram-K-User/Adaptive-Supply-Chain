@@ -26,6 +26,7 @@ interface NetworkViewProps {
   baseEdges: NetworkEdgeSummary[];
   planResponse: PlanResponse | null;
   events?: DisruptionEvent[];
+  activeEvent?: DisruptionEvent | null;
   onSelectEntity?: (entity: CanonicalEntity) => void;
   onSelectNode?: (nodeId: string) => void;
 }
@@ -35,6 +36,7 @@ export function NetworkView({
   baseEdges,
   planResponse,
   events = [],
+  activeEvent = null,
   onSelectEntity,
   onSelectNode,
 }: NetworkViewProps) {
@@ -179,6 +181,8 @@ export function NetworkView({
             planNodes={planNodes}
             planEdges={planEdges}
             events={events}
+            activeEvent={activeEvent}
+            activeScenarioSummary={dash?.event_summary ?? null}
             onSelectNode={(id) => {
               setSelectedNodeId(id);
               onSelectNode?.(id);

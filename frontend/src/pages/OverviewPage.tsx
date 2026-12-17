@@ -26,6 +26,7 @@ interface OverviewPageProps {
   entities: CanonicalEntity[];
   baseEdges: NetworkEdgeSummary[];
   events?: DisruptionEvent[];
+  activeEvent?: DisruptionEvent | null;
   planResponse: PlanResponse | null;
   portActivity?: PortActivityResponse | null;
   statusBanner: { message: string; kind: "info" | "ok" | "err" };
@@ -44,6 +45,7 @@ export function OverviewPage({
   entities,
   baseEdges,
   events = [],
+  activeEvent = null,
   planResponse,
   portActivity = null,
   statusBanner,
@@ -328,6 +330,8 @@ export function OverviewPage({
               planNodes={dash?.geospatial_network?.nodes ?? []}
               planEdges={dash?.geospatial_network?.edges ?? []}
               events={events}
+              activeEvent={activeEvent ?? plannedEvent ?? null}
+              activeScenarioSummary={dash?.event_summary ?? null}
               onSelectNode={onSelectNode}
             />
           </div>

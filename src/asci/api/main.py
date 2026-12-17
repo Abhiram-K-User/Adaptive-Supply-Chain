@@ -19,11 +19,12 @@ from typing import Annotated, Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from asci.api.evaluations import evaluation_router
+from asci.api.workbook_export import build_audit_workbook_bytes
 from asci.core.contracts import PipelineConfig
 from asci.core.registry import EntityType, get_canonical_registry
 from asci.core.state import (
@@ -1289,6 +1290,50 @@ def create_app(
     ) -> list[dict[str, Any]]:
         """Retrieve recent human planner decisions from Decision Memory (Loop L2)."""
         return decision_store.list_recent_decisions(limit=limit, plan_id=plan_id)
+
+    @api.get("/export/workbook", tags=["Analytics"])
+    def export_audit_workbook(
+        session_id: str | None = Query(default=None),
+        plan_id: str | None = Query(default=None),
+    ) -> Response:
+        """Export a 6-sheet Excel workbook covering summary, routes, disruptions, decisions, risk, and traces."""
+        target_state: PipelineState | None = state_cache.get(session_id) if session_id else None
+        if target_state is None and plan_id:
+            for cached in reversed(list(state_cache.values())):
+                if cached.candidate_plan and cached.candidate_plan.plan_id == plan_id:
+                    target_state = cached
+                    break
+        if target_state is None:
+            for cached in reversed(list(state_cache.values())):
+                if cached.candidate_plan is not None:
+                    target_state = cached
+                    break
+
+        fallback_plan = decision_store.get_plan(plan_id) if (plan_id and target_state is None) else None
+        events_all = event_store.list_events()
+        decisions_all = decision_store.list_recent_decisions(limit=200)
+        xlsx_bytes = build_audit_workbook_bytes(
+            registry=registry,
+            events=events_all,
+            decisions=decisions_all,
+            live_telemetry=live_telemetry.summary(),
+            network_scale=resolved_scale,
+            plan_state=target_state,
+            fallback_plan=fallback_plan,
+        )
+        tag = (
+            (target_state.candidate_plan.plan_id if target_state and target_state.candidate_plan else None)
+            or plan_id
+            or resolved_scale
+        )
+        safe_tag = "".join(ch for ch in str(tag) if ch.isalnum() or ch in ("_", "-")) or "report"
+        return Response(
+            content=xlsx_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="asci_control_tower_report_{safe_tag}.xlsx"'
+            },
+        )
 
     @api.get("/evidence/{citation_id}", tags=["USKL"])
     def get_evidence_detail(citation_id: str) -> dict[str, Any]:

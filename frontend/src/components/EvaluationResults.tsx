@@ -64,10 +64,10 @@ export function EvaluationResults() {
       URL.revokeObjectURL(url);
     } catch (err) { setError(err instanceof Error ? err.message : "Download failed"); }
   }
-  return <section className="space-y-4 rounded-md border border-light-border bg-white p-4 dark:border-dark-border dark:bg-dark-card" aria-label="Measured Phase 8 results">
+  return <section className="card space-y-4 p-4" aria-label="Measured benchmark results">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 className="font-bold">Phase 8 · Measured benchmark results</h3>
+        <h3 className="font-bold">Model &amp; Solver Benchmarks</h3>
         <p className="text-sm text-light-text-secondary dark:text-dark-text-secondary">Compare a component with alternatives to see what it adds. Completion means the evaluation ran; research targets are shown separately.</p>
       </div>
       <button type="button" disabled={loading} onClick={() => setRevision(x => x + 1)} className="rounded border px-3 py-1 disabled:opacity-50">Refresh results</button>

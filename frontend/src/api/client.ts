@@ -124,6 +124,24 @@ export const asciApi = {
       method: "POST",
     }),
 
+  downloadWorkbook: async (
+    planId?: string | null,
+    sessionId?: string | null
+  ): Promise<{ blob: Blob; filename: string }> => {
+    const qs = new URLSearchParams();
+    if (planId) qs.set("plan_id", planId);
+    if (sessionId) qs.set("session_id", sessionId);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    const res = await fetch(`/export/workbook${suffix}`);
+    if (!res.ok) {
+      throw new Error(`Workbook export failed (${res.status})`);
+    }
+    const disp = res.headers.get("content-disposition") || "";
+    const match = /filename="([^"]+)"/i.exec(disp);
+    const filename = match?.[1] || `asci_control_tower_report_${planId || "export"}.xlsx`;
+    return { blob: await res.blob(), filename };
+  },
+
   findRoutes: (source: string, destination: string) =>
     requestJson<RoutesResponse>(
       `/routes?source=${encodeURIComponent(source)}&destination=${encodeURIComponent(destination)}`

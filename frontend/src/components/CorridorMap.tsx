@@ -16,6 +16,7 @@ import type {
   CanonicalEntity,
   CytoscapeEdge,
   CytoscapeNode,
+  DashboardPayload,
   DisruptionEvent,
   NetworkEdgeSummary,
 } from "../types/asci";
@@ -47,6 +48,8 @@ interface CorridorMapProps {
   planNodes: CytoscapeNode[];
   planEdges: CytoscapeEdge[];
   events?: DisruptionEvent[];
+  activeEvent?: DisruptionEvent | null;
+  activeScenarioSummary?: DashboardPayload["event_summary"] | null;
   onSelectNode?: (nodeId: string) => void;
   /** Render flush inside a parent card (no own border / radius / shadow). */
   embedded?: boolean;
@@ -70,6 +73,8 @@ export function CorridorMap({
   planNodes,
   planEdges,
   events = [],
+  activeEvent = null,
+  activeScenarioSummary = null,
   onSelectNode,
   embedded = false,
 }: CorridorMapProps) {
@@ -85,6 +90,7 @@ export function CorridorMap({
 
   const [viewMode, setViewMode] = useState<ViewMode>("india_map");
   const didInitialFitRef = useRef(false);
+  const lastFocusedScenarioRef = useRef<string>("");
   // Bounds of the automatic framing; re-applied on resize until the user pans or zooms.
   const autoFitBoundsRef = useRef<L.LatLngBounds | null>(null);
   const userMovedMapRef = useRef(false);
@@ -101,6 +107,20 @@ export function CorridorMap({
     return map;
   }, [entities]);
 
+  const activePrimaryId =
+    activeEvent?.primary_entity_id ??
+    activeScenarioSummary?.primary_entity_id ??
+    null;
+  const activeHeadline =
+    activeEvent?.raw_headline ?? activeScenarioSummary?.headline ?? null;
+  const activeSeverity =
+    activeEvent?.severity ?? activeScenarioSummary?.severity ?? null;
+  const activeDurationDays =
+    activeEvent?.estimated_duration_days ??
+    activeScenarioSummary?.duration_days ??
+    null;
+  const activeEventKey = `${activeEvent?.event_id ?? activeScenarioSummary?.event_id ?? activePrimaryId ?? "none"}:${planNodes.length}`;
+
   const {
     filteredNodes,
     filteredEdges,
@@ -113,6 +133,16 @@ export function CorridorMap({
     const activeAffectedIds = new Set<string>();
     const mitigatedPrimaryIds = new Set<string>();
     const mitigatedCoveredIds = new Set<string>();
+
+    if (activePrimaryId && activeEvent?.status !== "MITIGATED") {
+      activePrimaryIds.add(activePrimaryId);
+      activePrimarySeverity.set(activePrimaryId, activeSeverity ?? 0.75);
+      activeAffectedIds.add(activePrimaryId);
+      for (const aid of activeEvent?.affected_entity_ids ?? []) {
+        activeAffectedIds.add(aid);
+      }
+    }
+
     for (const ev of events) {
       if (ev.status === "MITIGATED") {
         mitigatedPrimaryIds.add(ev.primary_entity_id);
@@ -151,7 +181,9 @@ export function CorridorMap({
     const rawNodes: CytoscapeNode[] = baseNodes.map((node) => {
       const nid = node.data.id;
       let status = node.data.status;
-      if (activePrimaryIds.has(nid)) {
+      if (nid === activePrimaryId && activeEvent?.status !== "MITIGATED") {
+        status = "DISRUPTED";
+      } else if (activePrimaryIds.has(nid)) {
         const primarySev = activePrimarySeverity.get(nid) ?? 0.6;
         status = primarySev >= 0.7 || status === "DISRUPTED" ? "DISRUPTED" : "RESTRICTED";
       } else if (activeAffectedIds.has(nid)) {
@@ -159,10 +191,11 @@ export function CorridorMap({
         if (status === "NORMAL" || status === "MITIGATED") {
           status = "RESTRICTED";
         }
+      } else if (hasPlanData && (status === "DISRUPTED" || status === "RESTRICTED")) {
+        // Preserve Stage B cascade spillover computed for the current plan
       } else if (
         mitigatedPrimaryIds.has(nid) ||
-        ((status === "DISRUPTED" || status === "RESTRICTED") &&
-          (mitigatedCoveredIds.has(nid) || activePrimaryIds.size === 0))
+        (mitigatedCoveredIds.has(nid) && activePrimaryIds.size === 0)
       ) {
         status = "MITIGATED";
       }
@@ -245,7 +278,7 @@ export function CorridorMap({
       hasFlows: anyActiveFlows,
       nodeLookup: lookup,
     };
-  }, [entities, baseEdges, planNodes, planEdges, events, activeOnly, disruptedOnly]);
+  }, [entities, baseEdges, planNodes, planEdges, events, activeOnly, disruptedOnly, activePrimaryId, activeSeverity, activeEvent]);
 
   // ---------------------------------------------------------------------------
   // 1. Real Interactive India Map (Leaflet)
@@ -441,20 +474,21 @@ export function CorridorMap({
         strokeWeight = 2.5;
       }
 
-      if (d.status === "DISRUPTED" || d.status === "RESTRICTED" || d.status === "MITIGATED") {
+      const isEpicenter = d.id === activePrimaryId;
+      if (d.status === "DISRUPTED" || d.status === "RESTRICTED" || d.status === "MITIGATED" || isEpicenter) {
         L.circleMarker([d.lat, d.lon], {
-          radius: radius + 7,
-          color: fill,
-          weight: 1.5,
-          opacity: 0.65,
+          radius: radius + (isEpicenter ? 11 : 7),
+          color: isEpicenter ? MAP.disrupted : fill,
+          weight: isEpicenter ? 2.2 : 1.5,
+          opacity: isEpicenter ? 0.85 : 0.65,
           fillColor: fill,
-          fillOpacity: 0.14,
+          fillOpacity: isEpicenter ? 0.2 : 0.14,
           interactive: false,
         }).addTo(group);
       }
 
       const marker = L.circleMarker([d.lat, d.lon], {
-        radius,
+        radius: isEpicenter ? Math.max(radius, 11.5) : radius,
         color: stroke,
         weight: strokeWeight,
         fillColor: fill,
@@ -462,7 +496,7 @@ export function CorridorMap({
       });
 
       marker.bindTooltip(
-        `<strong>${d.label}</strong><br/>${d.entity_type} · ${d.region} · ${d.status}`,
+        `${isEpicenter ? "<span style='color:#C94A38;font-weight:700;'>ACTIVE SCENARIO EPICENTER</span><br/>" : ""}<strong>${d.label}</strong><br/>${d.entity_type} · ${d.region} · ${d.status}`,
         { direction: "top", offset: [0, -6], className: "asci-map-tooltip" }
       );
 
@@ -494,10 +528,26 @@ export function CorridorMap({
       });
 
       marker.addTo(group);
+      if (isEpicenter) {
+        marker.openTooltip();
+      }
     }
 
-    // Frame the network on first draw (and whenever there are no flows to keep in view).
-    if (filteredNodes.length > 0 && (!hasFlows || !didInitialFitRef.current)) {
+    // Frame on active scenario change, or initial draw.
+    const scenarioChanged = activeEventKey !== "none:0" && lastFocusedScenarioRef.current !== activeEventKey;
+    if (scenarioChanged && activePrimaryId) {
+      const scenarioNodes = filteredNodes.filter(
+        (n) => n.data.id === activePrimaryId || n.data.status === "DISRUPTED" || n.data.status === "RESTRICTED"
+      );
+      if (scenarioNodes.length > 0) {
+        const bounds = L.latLngBounds(scenarioNodes.map((n) => [n.data.lat, n.data.lon] as [number, number]));
+        autoFitBoundsRef.current = bounds.pad(0.25);
+        userMovedMapRef.current = false;
+        map.fitBounds(autoFitBoundsRef.current, { maxZoom: scenarioNodes.length === 1 ? 7 : 8.5, animate: true });
+        didInitialFitRef.current = true;
+        lastFocusedScenarioRef.current = activeEventKey;
+      }
+    } else if (filteredNodes.length > 0 && (!hasFlows || !didInitialFitRef.current)) {
       const bounds = L.latLngBounds(
         filteredNodes.map((n) => [n.data.lat, n.data.lon] as [number, number])
       );
@@ -505,7 +555,7 @@ export function CorridorMap({
       map.fitBounds(autoFitBoundsRef.current, { animate: false });
       didInitialFitRef.current = true;
     }
-  }, [viewMode, filteredNodes, filteredEdges, nodeLookup, entityById, hasFlows]);
+  }, [viewMode, filteredNodes, filteredEdges, nodeLookup, entityById, hasFlows, activePrimaryId, activeEventKey]);
 
   // Cleanup Leaflet on unmount
   useEffect(() => {
@@ -535,6 +585,7 @@ export function CorridorMap({
         group: "nodes" as const,
         data: {
           ...n.data,
+          isActivePrimary: n.data.id === activePrimaryId ? "yes" : "no",
           shortLabel: n.data.label.split(" ").slice(0, 2).join(" "),
         },
         position: {
@@ -611,6 +662,18 @@ export function CorridorMap({
           },
         },
         {
+          selector: 'node[isActivePrimary="yes"]',
+          style: {
+            "background-color": MAP.disrupted,
+            width: 32,
+            height: 32,
+            "border-width": 4.5,
+            "border-color": MAP.halo,
+            "font-size": 10.5,
+            "z-index": 30,
+          },
+        },
+        {
           selector: 'node[status="MITIGATED"]',
           style: {
             "background-color": MAP.mitigated,
@@ -671,7 +734,7 @@ export function CorridorMap({
       cy.destroy();
       cyRef.current = null;
     };
-  }, [viewMode, filteredNodes, filteredEdges]);
+  }, [viewMode, filteredNodes, filteredEdges, activePrimaryId]);
 
   // ---------------------------------------------------------------------------
   // Zoom Handlers (work across both India Map & Cytoscape Graph)
@@ -699,12 +762,35 @@ export function CorridorMap({
     }
   };
 
+  const focusActiveScenario = () => {
+    const scenarioNodes = filteredNodes.filter(
+      (n) =>
+        n.data.id === activePrimaryId ||
+        n.data.status === "DISRUPTED" ||
+        n.data.status === "RESTRICTED"
+    );
+    if (viewMode === "india_map" && leafletMapRef.current && scenarioNodes.length > 0) {
+      const bounds = L.latLngBounds(
+        scenarioNodes.map((n) => [n.data.lat, n.data.lon] as [number, number])
+      );
+      leafletMapRef.current.fitBounds(bounds.pad(0.25), { maxZoom: scenarioNodes.length === 1 ? 7 : 8.5 });
+    } else if (viewMode === "cytoscape" && cyRef.current) {
+      const targets = cyRef.current.nodes('[isActivePrimary="yes"], [status="DISRUPTED"], [status="RESTRICTED"]');
+      if (targets.length > 0) {
+        cyRef.current.fit(targets, 48);
+      } else {
+        cyRef.current.fit(undefined, 36);
+      }
+    }
+  };
+
   const zoomDisrupted = () => {
     const next = !disruptedOnly;
     setDisruptedOnly(next);
     if (next) {
       const affected = (planNodes.length > 0 ? planNodes : filteredNodes).filter(
         (n) =>
+          n.data.id === activePrimaryId ||
           n.data.status === "DISRUPTED" ||
           n.data.status === "RESTRICTED" ||
           events.some(
@@ -720,6 +806,8 @@ export function CorridorMap({
           );
           leafletMapRef.current.fitBounds(bounds.pad(0.4), { maxZoom: 9 });
         }
+      } else if (viewMode === "cytoscape" && cyRef.current) {
+        cyRef.current.fit(undefined, 48);
       }
     } else {
       zoomSouthCorridor();
@@ -826,6 +914,39 @@ export function CorridorMap({
           </button>
         </div>
       </div>
+
+      {activePrimaryId && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line bg-lime-soft/45 px-4 py-2 text-[11.5px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-brick/15 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-brick">
+              <span className="h-1.5 w-1.5 rounded-full bg-brick" />
+              Active Scenario
+            </span>
+            <span className="font-semibold text-ink-primary truncate">
+              {entityById.get(activePrimaryId)?.name ?? activePrimaryId}
+            </span>
+            {activeHeadline && (
+              <span className="truncate text-ink-secondary">
+                — {activeHeadline}
+              </span>
+            )}
+            {activeSeverity !== null && (
+              <span className="font-mono text-[10.5px] text-ink-muted">
+                · {Math.round(activeSeverity * 100)}% sev
+                {activeDurationDays !== null ? ` · ${activeDurationDays}d` : ""}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={focusActiveScenario}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-olive-600/30 bg-paper-card px-2.5 py-0.5 text-[11px] font-semibold text-olive-600 transition hover:bg-paper-hover"
+          >
+            <Focus className="h-3 w-3" />
+            Focus Epicenter
+          </button>
+        </div>
+      )}
 
       <div className="relative">
         {viewMode === "india_map" ? (

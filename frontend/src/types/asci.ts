@@ -603,7 +603,11 @@ export interface PlannerControlsState {
   headline: string;
   rawText: string;
   trustTier: TrustTier;
+  primaryEntityId?: string | null;
   affectedEntityIds: string[];
+  eventType?: DisruptionEventType | null;
+  severity?: number | null;
+  estimatedDurationDays?: number | null;
   riskMode: RiskMode;
   propagationTier: 1 | 2 | 3;
   scenarioSamplingMode: "monte_carlo" | "discrete_3";

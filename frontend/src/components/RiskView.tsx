@@ -45,7 +45,7 @@ interface RiskViewProps {
   onOpenOptimizationTab?: () => void;
   controls: PlannerControlsState;
   onChangeControls: (patch: Partial<PlannerControlsState>) => void;
-  onIngestAndPlan: () => void;
+  onIngestAndPlan: (overrideControls?: PlannerControlsState) => void;
   onPollLive: () => void;
   busy: boolean;
   mitigatingEventId?: string | null;
@@ -70,6 +70,7 @@ export function RiskView({
 }: RiskViewProps) {
   const [filterSeverity, setFilterSeverity] = useState<string>("ALL");
   const [filterType, setFilterType] = useState<string>("ALL");
+  const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
 
   const weather = feedsStatus?.weather_telemetry ?? [];
   const sources = feedsStatus?.source_statuses ?? [];
@@ -82,13 +83,22 @@ export function RiskView({
   const avgConfidence =
     events.reduce((sum, e) => sum + e.confidence, 0) / (events.length || 1);
 
-  const applyPreset = (preset: ScenarioPreset) => {
-    onChangeControls({
+  const applyPreset = (preset: ScenarioPreset, runImmediately = false) => {
+    setSelectedPresetId(preset.id);
+    const patch: Partial<PlannerControlsState> = {
       headline: preset.headline,
       rawText: preset.text,
       trustTier: preset.trustTier,
+      primaryEntityId: preset.primaryEntityId ?? null,
       affectedEntityIds: preset.affectedIds,
-    });
+      eventType: preset.eventType ?? null,
+      severity: preset.severity ?? null,
+      estimatedDurationDays: preset.estimatedDurationDays ?? null,
+    };
+    onChangeControls(patch);
+    if (runImmediately) {
+      onIngestAndPlan({ ...controls, ...patch });
+    }
   };
 
   const filteredEvents = useMemo(() => {
@@ -537,52 +547,95 @@ export function RiskView({
               </p>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {SCENARIO_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => applyPreset(preset)}
-                  className="rounded-xl border border-light-border bg-light-surface-subtle p-2.5 text-left hover:border-teal-400 hover:bg-white transition dark:border-dark-border dark:bg-dark-surface dark:hover:border-accent-cyan dark:hover:bg-dark-card"
-                >
-                  <div className="flex items-center gap-1 text-[11px] font-bold text-light-text-primary dark:text-dark-text-primary">
-                    {preset.id === "injection_trap" && (
-                      <ShieldAlert className="h-3 w-3 text-rose-600 dark:text-rose-400 shrink-0" />
-                    )}
-                    <span className="truncate">{preset.label}</span>
+              {SCENARIO_PRESETS.map((preset) => {
+                const isSelected = selectedPresetId === preset.id;
+                return (
+                  <div
+                    key={preset.id}
+                    className={`flex flex-col justify-between rounded-xl border p-2.5 transition ${
+                      isSelected
+                        ? "border-olive-600 bg-lime-soft/50 ring-1 ring-olive-600/30"
+                        : "border-paper-line bg-paper-elevated hover:border-olive-500/60"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => applyPreset(preset, false)}
+                      className="text-left"
+                    >
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-ink-primary">
+                        {preset.id === "injection_trap" && (
+                          <ShieldAlert className="h-3 w-3 shrink-0 text-brick" />
+                        )}
+                        <span className="truncate">{preset.label}</span>
+                      </div>
+                      <div className="truncate text-[10px] text-ink-muted">
+                        {preset.subtitle}
+                      </div>
+                    </button>
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-paper-line/70 pt-1.5">
+                      <span className="font-mono text-[9.5px] text-ink-muted">
+                        {preset.primaryEntityId ?? "Auto"}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => applyPreset(preset, true)}
+                        className="inline-flex items-center gap-1 rounded-full bg-olive-600 px-2.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-olive-700 disabled:opacity-50"
+                      >
+                        Run on Graph
+                        <ArrowRight className="h-2.5 w-2.5" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="truncate text-[10px] text-light-text-muted dark:text-dark-text-muted">
-                    {preset.subtitle}
-                  </div>
-                </button>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {/* Input Form */}
           <div className="space-y-3 text-xs">
             <div>
-              <label className="block text-[11px] font-semibold text-light-text-secondary dark:text-dark-text-secondary mb-1">
+              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
                 Disruption Alert Headline
               </label>
               <input
                 type="text"
                 value={controls.headline}
                 placeholder="Paste the headline of a real report (news, port notice, IMD bulletin)"
-                onChange={(e) => onChangeControls({ headline: e.target.value })}
-                className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:border-teal-500 focus:bg-white focus:outline-none dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-accent-cyan dark:focus:bg-dark-card"
+                onChange={(e) => {
+                  setSelectedPresetId(null);
+                  onChangeControls({
+                    headline: e.target.value,
+                    primaryEntityId: null,
+                    eventType: null,
+                    severity: null,
+                    estimatedDurationDays: null,
+                  });
+                }}
+                className="w-full rounded-lg border border-paper-line bg-paper-elevated p-2 text-xs text-ink-primary focus:border-olive-600 focus:bg-paper-card focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-light-text-secondary dark:text-dark-text-secondary mb-1">
+              <label className="block text-[11px] font-semibold text-ink-secondary mb-1">
                 Raw Operational Text
               </label>
               <textarea
                 rows={3}
                 value={controls.rawText}
                 placeholder="Paste the report text. It must name a port, ICD or plant on the network."
-                onChange={(e) => onChangeControls({ rawText: e.target.value })}
-                className="w-full rounded-lg border border-light-border bg-light-surface-subtle p-2 text-xs text-light-text-primary focus:border-teal-500 focus:bg-white focus:outline-none font-mono text-[11px] dark:border-dark-border dark:bg-dark-surface dark:text-dark-text-primary dark:focus:border-accent-cyan dark:focus:bg-dark-card"
+                onChange={(e) => {
+                  setSelectedPresetId(null);
+                  onChangeControls({
+                    rawText: e.target.value,
+                    primaryEntityId: null,
+                    eventType: null,
+                    severity: null,
+                    estimatedDurationDays: null,
+                  });
+                }}
+                className="w-full rounded-lg border border-paper-line bg-paper-elevated p-2 font-mono text-[11px] text-ink-primary focus:border-olive-600 focus:bg-paper-card focus:outline-none"
               />
             </div>
 
@@ -630,9 +683,9 @@ export function RiskView({
 
             <button
               type="button"
-              onClick={onIngestAndPlan}
+              onClick={() => onIngestAndPlan()}
               disabled={busy}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink-primary hover:bg-slate-800 p-2.5 text-xs font-semibold text-white transition disabled:opacity-50 shadow-sm dark:bg-accent-cyan dark:text-ink-primary dark:hover:bg-cyan-400"
+              className="btn-lime flex w-full items-center justify-center gap-2 rounded-full p-2.5 text-xs font-semibold transition disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               <span>Ingest Signal &amp; Run Optimization</span>

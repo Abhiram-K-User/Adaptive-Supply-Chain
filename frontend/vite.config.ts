@@ -23,7 +23,8 @@ export default defineConfig({
       "/routes": "http://127.0.0.1:8000",
       "/ports": "http://127.0.0.1:8000",
       "/sources": "http://127.0.0.1:8000",
-      "/telemetry": "http://127.0.0.1:8000"
+      "/telemetry": "http://127.0.0.1:8000",
+      "/export": "http://127.0.0.1:8000"
     }
   }
 });

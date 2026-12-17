@@ -2,15 +2,19 @@ import { useState } from "react";
 import {
   BookOpen,
   CheckCircle2,
+  Download,
   FileSpreadsheet,
   FileText,
   GitCommitHorizontal,
+  Loader2,
   ShieldCheck,
 } from "lucide-react";
+import { asciApi } from "../api/client";
 import { EvidenceView } from "./EvidenceView";
 import { EvaluationResults } from "./EvaluationResults";
 import { TraceView } from "./TraceView";
 import { KpiCard } from "./common/KpiCard";
+import { buildEnrichedPlanCsv, triggerBlobDownload } from "../utils/exportPlan";
 import type { CanonicalEntity, DataSourcesResponse, PlanResponse } from "../types/asci";
 
 interface AnalyticsViewProps {
@@ -27,6 +31,7 @@ export function AnalyticsView({
   const [subTab, setSubTab] = useState<"summary" | "traces" | "evidence" | "benchmarks">(
     "summary"
   );
+  const [exportingWorkbook, setExportingWorkbook] = useState(false);
 
   const plan = planResponse?.plan ?? null;
   const dash = planResponse?.dashboard ?? null;
@@ -34,21 +39,26 @@ export function AnalyticsView({
   const evidence = dash?.evidence_provenance ?? [];
 
   const handleExportCsv = () => {
-    if (!plan?.allocations) return;
-    const headers = "origin_id,destination_id,commodity,mode,flow_teu,unit_cost,total_cost\n";
-    const rows = plan.allocations
-      .map(
-        (a) =>
-          `"${a.origin_id}","${a.destination_id}","${a.commodity}","${a.mode}",${a.flow_teu},${a.unit_cost},${a.total_cost}`
-      )
-      .join("\n");
-    const blob = new Blob([headers + rows], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `asci_mitigation_plan_${plan.plan_id || "export"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    if (!planResponse?.plan?.allocations) return;
+    const csv = buildEnrichedPlanCsv(planResponse, entities, dataSources);
+    if (!csv) return;
+    triggerBlobDownload(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+      `asci_mitigation_plan_${planResponse.plan.plan_id || "export"}.csv`
+    );
+  };
+
+  const handleExportWorkbook = async () => {
+    setExportingWorkbook(true);
+    try {
+      const { blob, filename } = await asciApi.downloadWorkbook(
+        plan?.plan_id ?? null,
+        planResponse?.session_id ?? null
+      );
+      triggerBlobDownload(blob, filename);
+    } finally {
+      setExportingWorkbook(false);
+    }
   };
 
   return (
@@ -104,18 +114,35 @@ export function AnalyticsView({
           }`}
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Phase 8 Benchmark Results</span>
+          <span>Model &amp; Solver Benchmarks</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          disabled={!plan}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-paper-line bg-paper-card px-3 py-1.5 text-xs font-semibold text-ink-primary hover:bg-paper-hover disabled:opacity-50 transition"
-        >
-          <FileSpreadsheet className="h-3.5 w-3.5 text-moss" />
-          <span>Export Plan CSV</span>
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void handleExportWorkbook()}
+            disabled={exportingWorkbook}
+            className="btn-lime inline-flex items-center gap-1.5 !py-1.5 text-xs font-semibold disabled:opacity-50"
+            title="Download 6-sheet Excel report: Executive Summary, Route Allocations, Disruptions Log, Decisions Summary, Plant Risk & L1-L3 Checks, RAG Trace"
+          >
+            {exportingWorkbook ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            <span>Export Excel (.xlsx)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!plan}
+            className="inline-flex items-center gap-1.5 rounded-full border border-paper-line bg-paper-card px-3 py-1.5 text-xs font-semibold text-ink-primary hover:bg-paper-hover disabled:opacity-50 transition"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-moss" />
+            <span>Export Plan CSV</span>
+          </button>
+        </div>
       </div>
 
       {/* 3. Sub-tab 1: Executive Summary & Economics */}
