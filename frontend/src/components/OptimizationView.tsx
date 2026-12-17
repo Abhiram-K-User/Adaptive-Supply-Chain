@@ -21,6 +21,7 @@ import { asciApi } from "../api/client";
 import { SegmentedBar } from "./charts/Charts";
 import { mode as modeColor } from "../theme";
 import { KpiCard } from "./common/KpiCard";
+import { ParetoFrontierPanel } from "./ParetoFrontierPanel";
 import { WhatIfSandboxView } from "./WhatIfSandboxView";
 import type {
   CanonicalEntity,
@@ -69,9 +70,9 @@ export function OptimizationView({
   busy,
   mitigatingEventId = null,
 }: OptimizationViewProps) {
-  const [activeTab, setActiveTab] = useState<"allocations" | "verification" | "edit" | "whatif">(
-    "allocations"
-  );
+  const [activeTab, setActiveTab] = useState<
+    "allocations" | "pareto" | "verification" | "edit" | "whatif"
+  >("allocations");
   const [editModJson, setEditModJson] = useState('{"manual_rail_floor_pct": 65}');
   const [decisions, setDecisions] = useState<DecisionRecord[]>([]);
   const [showCvarCompare, setShowCvarCompare] = useState(false);
@@ -109,7 +110,7 @@ export function OptimizationView({
     asciApi
       .listDecisions()
       .then((res) => setDecisions(res))
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -166,8 +167,8 @@ export function OptimizationView({
           value={
             plan
               ? `$${plan.objective_cost.toLocaleString(undefined, {
-                  maximumFractionDigits: 0,
-                })}`
+                maximumFractionDigits: 0,
+              })}`
               : "—"
           }
           comparison={plan ? `${plan.risk_mode}` : "Awaiting Plan"}
@@ -225,11 +226,10 @@ export function OptimizationView({
                   Target: {activeEvent.primary_entity_id} ({activeEvent.event_id})
                 </span>
                 <span
-                  className={`rounded px-1.5 py-0.5 font-mono font-bold uppercase ${
-                    isEventMitigated
+                  className={`rounded px-1.5 py-0.5 font-mono font-bold uppercase ${isEventMitigated
                       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                       : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                  }`}
+                    }`}
                 >
                   {activeEvent.status}
                 </span>
@@ -562,11 +562,10 @@ export function OptimizationView({
                   <div className="flex justify-between">
                     <span className="text-light-text-secondary dark:text-dark-text-secondary">Unmet Plant Demand:</span>
                     <span
-                      className={`font-mono font-bold ${
-                        (plan?.unmet_demand_teu ?? 0) <= 0.01
+                      className={`font-mono font-bold ${(plan?.unmet_demand_teu ?? 0) <= 0.01
                           ? "text-emerald-600 dark:text-emerald-400"
                           : "text-rose-600 dark:text-rose-400"
-                      }`}
+                        }`}
                     >
                       {plan ? `${plan.unmet_demand_teu.toFixed(1)} TEU` : "—"}
                       {plan && plan.unmet_demand_teu <= 0.01 ? " (100% Cleared)" : ""}
@@ -602,8 +601,8 @@ export function OptimizationView({
                   {detLoading
                     ? "Solving Deterministic Baseline..."
                     : showCvarCompare
-                    ? "Hide CVaR vs Deterministic Breakdown"
-                    : "Compare vs Deterministic Baseline (Task 2A)"}
+                      ? "Hide CVaR vs Deterministic Breakdown"
+                      : "Compare vs Deterministic Baseline (Task 2A)"}
                 </span>
               </button>
 
@@ -699,44 +698,50 @@ export function OptimizationView({
             <button
               type="button"
               onClick={() => setActiveTab("allocations")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === "allocations"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === "allocations"
                   ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-card dark:text-dark-text-primary dark:border-dark-border"
                   : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
+                }`}
             >
               Commodity Diversions ({allocations.length})
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab("pareto")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === "pareto"
+                  ? "bg-emerald-700 text-white shadow-xs border border-emerald-700"
+                  : "text-emerald-800 hover:bg-emerald-50 border border-transparent"
+                }`}
+            >
+              Cost vs. Carbon Pareto
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab("verification")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === "verification"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === "verification"
                   ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-card dark:text-dark-text-primary dark:border-dark-border"
                   : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
+                }`}
             >
               L1–L3 Mathematical Assertions ({allChecks.length})
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("edit")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === "edit"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === "edit"
                   ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-card dark:text-dark-text-primary dark:border-dark-border"
                   : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
+                }`}
             >
               Decision Memory Approval
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("whatif")}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                activeTab === "whatif"
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeTab === "whatif"
                   ? "bg-white text-light-text-primary shadow-xs border border-light-border dark:bg-dark-card dark:text-dark-text-primary dark:border-dark-border"
                   : "text-light-text-muted hover:text-light-text-primary dark:text-dark-text-muted dark:hover:text-dark-text-primary"
-              }`}
+                }`}
             >
               What-If Sandbox
             </button>
@@ -794,11 +799,10 @@ export function OptimizationView({
                             </td>
                             <td className="py-2.5 pr-3">
                               <span
-                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                                  isRail
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${isRail
                                     ? "bg-purple-100 text-purple-800 dark:bg-purple-950/60 dark:text-accent-purple"
                                     : "bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-accent-blue"
-                                }`}
+                                  }`}
                               >
                                 {alloc.mode}
                               </span>
@@ -836,11 +840,10 @@ export function OptimizationView({
                     </div>
                   </div>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${
-                      chk.verdict === "PASS"
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold ${chk.verdict === "PASS"
                         ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
                         : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-400"
-                    }`}
+                      }`}
                   >
                     {chk.verdict}
                   </span>
@@ -948,13 +951,12 @@ export function OptimizationView({
                           <tr key={d.decision_id} className="hover:bg-light-secondary/30 dark:hover:bg-dark-elevated/30">
                             <td className="py-2 px-3">
                               <span
-                                className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                                  d.decision === "APPROVE"
+                                className={`rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${d.decision === "APPROVE"
                                     ? "bg-green-100 text-google-green dark:bg-green-950/60 dark:text-green-300"
                                     : d.decision === "REJECT"
-                                    ? "bg-red-100 text-google-red dark:bg-red-950/60 dark:text-red-300"
-                                    : "bg-yellow-100 text-google-yellow dark:bg-yellow-950/60 dark:text-yellow-300"
-                                }`}
+                                      ? "bg-red-100 text-google-red dark:bg-red-950/60 dark:text-red-300"
+                                      : "bg-yellow-100 text-google-yellow dark:bg-yellow-950/60 dark:text-yellow-300"
+                                  }`}
                               >
                                 {d.decision}
                               </span>
@@ -979,6 +981,14 @@ export function OptimizationView({
                 )}
               </div>
             </div>
+          )}
+
+          {activeTab === "pareto" && (
+            <ParetoFrontierPanel
+              eventId={activeEvent?.event_id ?? planResponse?.event_id ?? null}
+              riskMode={controls.riskMode}
+              propagationTier={controls.propagationTier}
+            />
           )}
 
           {activeTab === "whatif" && (

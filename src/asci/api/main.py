@@ -53,6 +53,7 @@ from asci.llm import (
     PlanBriefingGenerator,
     load_local_dotenv,
 )
+from asci.llm.copilot import GroundedCorridorCopilot
 from asci.stages import (
     StageAEventPerception,
     StageBCorridorRisk,
@@ -61,6 +62,7 @@ from asci.stages import (
     StageEDashboard,
     WalkingSkeletonPipeline,
 )
+from asci.stages.vulnerability import run_n1_vulnerability_sweep
 from asci.uskl.decision_store import DecisionTraceStore
 from asci.uskl.event_store import SQLiteEventStore
 from asci.uskl.graph_store import CorridorGraphStore
@@ -203,6 +205,24 @@ class WhatIfResponse(BaseModel):
     simulated_total_cost: float
 
 
+class ParetoFrontierRequest(BaseModel):
+    """Request payload for multi-objective Cost vs. Carbon vs. Risk Pareto optimization."""
+
+    event_id: str | None = None
+    risk_mode: Literal["DETERMINISTIC", "EXPECTED_COST", "CVAR"] = "CVAR"
+    propagation_tier: Literal[1, 2, 3] = 2
+    carbon_prices: list[float] | None = Field(default=None, min_length=2, max_length=10)
+
+
+class CopilotAskRequest(BaseModel):
+    """Natural-language query for the DeBERTa-v3 NLI-verified Corridor Copilot."""
+
+    question: str = Field(min_length=2, max_length=600)
+    enable_llm: bool = True
+    llm_provider: Literal["auto", "groq", "gemini", "openai", "ollama", "deterministic"] | None = None
+    plan_id: str | None = None
+
+
 def create_app(
     data_dir: str | Path | None = None,
     network_scale: str | None = None,
@@ -303,6 +323,16 @@ def create_app(
         decision_store=decision_store,
     )
     briefing_gen = PlanBriefingGenerator(llm_client=active_llm_client, registry=registry)
+    copilot = GroundedCorridorCopilot(
+        registry=registry,
+        graph_store=graph_store,
+        event_store=event_store,
+        vector_store=vector_store,
+        timeseries_store=timeseries_store,
+        llm_client=active_llm_client,
+        entailment_verifier=briefing_gen.entailment_verifier,
+    )
+    vulnerability_cache: dict[tuple[float, float], dict[str, Any]] = {}
     stage_e = StageEDashboard(
         registry=registry,
         graph_store=graph_store,
@@ -1530,6 +1560,119 @@ def create_app(
             baseline_total_cost=baseline_cost,
             simulated_total_cost=sim_cost,
         )
+
+    @api.post("/optimize/pareto", tags=["Planning"])
+    def optimize_pareto_frontier(req: ParetoFrontierRequest) -> dict[str, Any]:
+        """
+        Compute the multi-objective Cost vs. Carbon (CO2e) vs. Tail-Risk (CVaR) Pareto frontier
+        across shadow carbon prices using Google OR-Tools GLOP.
+        """
+        target_event: DisruptionEvent | None = None
+        if req.event_id:
+            target_event = event_store.get_event(req.event_id)
+            if target_event is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Event '{req.event_id}' not found.",
+                )
+        else:
+            active_evs = [
+                e for e in event_store.list_events() if e.status in (EventStatus.NEW, EventStatus.UPDATED)
+            ]
+            if active_evs:
+                target_event = max(active_evs, key=lambda e: e.severity)
+
+        if target_event is None:
+            first_port = registry.get_by_type(EntityType.PORT)[0]
+            target_event = DisruptionEvent(
+                event_id="EVT_PARETO_BASELINE",
+                primary_entity_id=first_port.id,
+                affected_entity_ids=[],
+                event_type=DisruptionEventType.HAZARD_PORT,
+                severity=0.0,
+                confidence=1.0,
+                estimated_duration_days=3.0,
+                source_feed="PARETO_BASELINE",
+                trust_tier=TrustTier.TIER_A,
+                raw_headline="Unperturbed national corridor baseline",
+                raw_text="Baseline multi-objective Cost vs. Carbon Pareto evaluation.",
+                status=EventStatus.NEW,
+            )
+
+        rng = random.Random(42)
+        cfg = PipelineConfig(
+            lambda_cost_budget=0.05,
+            random_seed=42,
+            k_hop_neighborhood=req.propagation_tier,
+            risk_mode=req.risk_mode,
+            cvar_alpha=0.90,
+            propagation_tier=req.propagation_tier,
+            network_scale=resolved_scale,  # type: ignore[arg-type]
+        )
+        init_state = PipelineState(
+            session_id=f"PARETO_{uuid.uuid4().hex[:8].upper()}",
+            event=target_event,
+        )
+        prices = tuple(req.carbon_prices) if req.carbon_prices else None
+        with graph_lock:
+            b_state, _ = stage_b.run(init_state, cfg, rng)
+            c_state, _ = stage_c.run(b_state, cfg, rng)
+            return stage_d.compute_pareto_frontier(c_state, cfg, carbon_prices=prices)
+
+    @api.post("/copilot/ask", tags=["Intelligence"])
+    def ask_corridor_copilot(req: CopilotAskRequest) -> dict[str, Any]:
+        """
+        Ask natural-language operational questions over live corridor state, active plans,
+        PortWatch anomalies, and FAISS evidence with sentence-level DeBERTa-v3 NLI verification.
+        """
+        active_plan: MitigationPlan | None = None
+        if req.plan_id:
+            active_plan = decision_store.get_plan(req.plan_id)
+        if active_plan is None and state_cache:
+            for cached_state in reversed(list(state_cache.values())):
+                if cached_state.candidate_plan is not None:
+                    active_plan = cached_state.candidate_plan
+                    break
+        if active_plan is None:
+            recent_decisions = decision_store.list_recent_decisions(limit=1)
+            if recent_decisions:
+                active_plan = decision_store.get_plan(recent_decisions[0]["plan_id"])
+
+        try:
+            return copilot.ask(
+                req.question,
+                active_plan=active_plan,
+                port_anomalies=_port_anomalies(),
+                enable_llm=req.enable_llm,
+                provider_override=req.llm_provider,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    @api.get("/network/vulnerability", tags=["Network"])
+    def get_network_vulnerability(
+        shock_severity: Annotated[float, Query(ge=0.2, le=1.0)] = 0.85,
+        duration_days: Annotated[float, Query(ge=1.0, le=14.0)] = 4.0,
+        refresh: bool = False,
+    ) -> dict[str, Any]:
+        """
+        N-1 Pre-Mortem Vulnerability & Single-Point-of-Failure (SPOF) sweep across all
+        Ports and ICDs using the Stage D multi-commodity OR-Tools GLOP solver.
+        """
+        cache_key = (round(shock_severity, 2), round(duration_days, 1))
+        if not refresh and cache_key in vulnerability_cache:
+            return vulnerability_cache[cache_key]
+        with graph_lock:
+            report = run_n1_vulnerability_sweep(
+                registry=registry,
+                graph_store=graph_store,
+                stage_d=stage_d,
+                network_scale=resolved_scale,
+                shock_severity=shock_severity,
+                duration_days=duration_days,
+            )
+        vulnerability_cache[cache_key] = report
+        return report
 
     return api
 

@@ -82,8 +82,8 @@ export function EvaluationResults() {
         </select>
       </label>
       <div className="flex flex-wrap gap-2" aria-label="Ablation studies">
-        {report.selected_studies.map(id => <button type="button" key={id} onClick={() => setSelected(id)} aria-pressed={selected === id}
-          className={`rounded border px-3 py-2 text-sm ${selected === id ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-dark-hover"}`}>{id}. {titles[id]}</button>)}
+        {report.selected_studies.map((id, index) => <button type="button" key={id} onClick={() => setSelected(id)} aria-pressed={selected === id}
+          className={`rounded border px-3 py-2 text-sm ${selected === id ? "bg-blue-600 text-white" : "hover:bg-blue-50 dark:hover:bg-dark-hover"}`}>{index + 1}. {titles[id]}</button>)}
       </div>
       {study ? <div className="space-y-4">
         <div className="flex items-center justify-between gap-2"><h4 className="font-bold">{titles[study.study]}</h4><button type="button" onClick={download} className="rounded border px-3 py-1 text-sm">Download measured JSON</button></div>

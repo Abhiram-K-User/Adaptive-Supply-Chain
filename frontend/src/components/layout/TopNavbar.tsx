@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
-import { Bell, Menu, Play, RefreshCw, Search, X } from "lucide-react";
+import { Bell, Menu, Play, RefreshCw, Search, Sparkles, X } from "lucide-react";
 import { BrandLogo } from "../common/BrandLogo";
 import type {
   ActiveWorkspaceTab,
@@ -19,6 +19,7 @@ interface TopNavbarProps {
   edgeCount?: number;
   alertCount: number;
   onOpenSearch: () => void;
+  onOpenCopilot?: () => void;
   onOpenNotifications: () => void;
   onPollLive: () => void;
   onRefreshTelemetry?: () => void;
@@ -89,6 +90,7 @@ export function TopNavbar({
   edgeCount = 0,
   alertCount,
   onOpenSearch,
+  onOpenCopilot,
   onOpenNotifications,
   onPollLive,
   onRefreshTelemetry,
@@ -198,6 +200,17 @@ export function TopNavbar({
             >
               <Search className="h-4 w-4" />
             </button>
+            {onOpenCopilot && (
+              <button
+                type="button"
+                onClick={onOpenCopilot}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 text-[12px] font-semibold text-emerald-800 transition-colors hover:border-emerald-300 hover:bg-emerald-100"
+                title="Open DeBERTa-v3 NLI-Verified Corridor Copilot"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">Ask ASCI</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenNotifications}

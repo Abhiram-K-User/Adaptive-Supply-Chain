@@ -27,6 +27,9 @@ import type {
   TrustTier,
   WhatIfRequest,
   WhatIfResponse,
+  ParetoFrontierResponse,
+  CopilotAskResponse,
+  NetworkVulnerabilityResponse,
 } from "../types/asci";
 
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
@@ -224,6 +227,41 @@ export const asciApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  computeParetoFrontier: (payload: {
+    event_id?: string | null;
+    risk_mode?: "DETERMINISTIC" | "EXPECTED_COST" | "CVAR";
+    propagation_tier?: 1 | 2 | 3;
+    carbon_prices?: number[];
+  } = {}) =>
+    requestJson<ParetoFrontierResponse>("/optimize/pareto", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  askCopilot: (payload: {
+    question: string;
+    enable_llm?: boolean;
+    llm_provider?: string | null;
+    plan_id?: string | null;
+  }) =>
+    requestJson<CopilotAskResponse>("/copilot/ask", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+
+  getNetworkVulnerability: (params?: {
+    shock_severity?: number;
+    duration_days?: number;
+    refresh?: boolean;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.shock_severity !== undefined) qs.set("shock_severity", String(params.shock_severity));
+    if (params?.duration_days !== undefined) qs.set("duration_days", String(params.duration_days));
+    if (params?.refresh) qs.set("refresh", "true");
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return requestJson<NetworkVulnerabilityResponse>(`/network/vulnerability${suffix}`);
+  },
 };
 
 export interface EvaluationStudy {

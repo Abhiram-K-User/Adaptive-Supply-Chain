@@ -24,7 +24,9 @@ export default defineConfig({
       "/ports": "http://127.0.0.1:8000",
       "/sources": "http://127.0.0.1:8000",
       "/telemetry": "http://127.0.0.1:8000",
-      "/export": "http://127.0.0.1:8000"
+      "/export": "http://127.0.0.1:8000",
+      "/optimize": "http://127.0.0.1:8000",
+      "/copilot": "http://127.0.0.1:8000"
     }
   }
 });

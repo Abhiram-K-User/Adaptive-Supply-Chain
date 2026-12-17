@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   Anchor,
   ArrowRight,
   Boxes,
@@ -7,18 +8,23 @@ import {
   CheckCircle2,
   Filter,
   Layers,
+  Loader2,
   MapPin,
   Navigation,
   Network as NetworkIcon,
   Search,
+  ShieldAlert,
 } from "lucide-react";
+import { asciApi } from "../api/client";
 import { CorridorMap } from "./CorridorMap";
 import { KpiCard } from "./common/KpiCard";
 import type {
   CanonicalEntity,
   DisruptionEvent,
   NetworkEdgeSummary,
+  NetworkVulnerabilityResponse,
   PlanResponse,
+  VulnerabilityNodeRow,
 } from "../types/asci";
 
 interface NetworkViewProps {
@@ -44,6 +50,35 @@ export function NetworkView({
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [selectedRegion, setSelectedRegion] = useState<string>("ALL");
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [showSpofHeatmap, setShowSpofHeatmap] = useState(false);
+  const [spofLoading, setSpofLoading] = useState(false);
+  const [spofError, setSpofError] = useState<string | null>(null);
+  const [vulnerability, setVulnerability] = useState<NetworkVulnerabilityResponse | null>(null);
+
+  const vulnerabilityByNode = useMemo(() => {
+    const map: Record<string, VulnerabilityNodeRow> = {};
+    for (const row of vulnerability?.nodes ?? []) {
+      map[row.entity_id] = row;
+    }
+    return map;
+  }, [vulnerability]);
+
+  const handleToggleSpof = async () => {
+    const next = !showSpofHeatmap;
+    setShowSpofHeatmap(next);
+    if (next && !vulnerability) {
+      setSpofLoading(true);
+      setSpofError(null);
+      try {
+        const res = await asciApi.getNetworkVulnerability({ shock_severity: 0.85, duration_days: 4.0 });
+        setVulnerability(res);
+      } catch (err) {
+        setSpofError(err instanceof Error ? err.message : "Failed to run N-1 vulnerability sweep");
+      } finally {
+        setSpofLoading(false);
+      }
+    }
+  };
 
   const dash = planResponse?.dashboard ?? null;
   const planNodes = dash?.geospatial_network?.nodes ?? [];
@@ -166,10 +201,33 @@ export function NetworkView({
             </div>
           </div>
 
-          <span className="chip border-olive-200 bg-olive-50 text-olive-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-olive-500" />
-            OSMnx Calibrated
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleToggleSpof()}
+              disabled={spofLoading}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition-colors ${
+                showSpofHeatmap
+                  ? "border-red-300 bg-red-600 text-white"
+                  : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+              }`}
+            >
+              {spofLoading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldAlert className="h-3.5 w-3.5" />
+              )}
+              {spofLoading
+                ? "Sweeping 31 Facilities…"
+                : showSpofHeatmap
+                ? "Pre-Mortem SPOF Overlay: ON"
+                : "Run N-1 Pre-Mortem SPOF Heatmap"}
+            </button>
+            <span className="chip border-olive-200 bg-olive-50 text-olive-700">
+              <span className="h-1.5 w-1.5 rounded-full bg-olive-500" />
+              OSMnx Calibrated
+            </span>
+          </div>
         </div>
 
         {/* Map Container */}
@@ -183,6 +241,8 @@ export function NetworkView({
             events={events}
             activeEvent={activeEvent}
             activeScenarioSummary={dash?.event_summary ?? null}
+            vulnerabilityByNode={vulnerabilityByNode}
+            showSpofHeatmap={showSpofHeatmap}
             onSelectNode={(id) => {
               setSelectedNodeId(id);
               onSelectNode?.(id);
@@ -190,6 +250,125 @@ export function NetworkView({
           />
         </div>
       </div>
+
+      {/* N-1 Pre-Mortem Vulnerability & SPOF Panel */}
+      {showSpofHeatmap && (
+        <div className="card p-4 space-y-3 border-amber-200/80">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-paper-line pb-3">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-red-600" />
+              <div>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-primary">
+                  N-1 Pre-Mortem Single-Point-of-Failure (SPOF) Analysis
+                </h3>
+                <p className="text-[11px] text-ink-secondary">
+                  Proactively simulates an 85% / 4-day outage at each Port &amp; ICD via OR-Tools GLOP to expose hidden structural bottlenecks before disasters strike.
+                </p>
+              </div>
+            </div>
+            {vulnerability && (
+              <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-emerald-800 font-semibold">
+                  Resilience Index: {vulnerability.network_resilience_index}/100
+                </span>
+                <span className="rounded-full bg-red-50 border border-red-200 px-2.5 py-0.5 text-red-700 font-semibold">
+                  {vulnerability.critical_spof_count} Critical · {vulnerability.high_risk_count} High
+                </span>
+                <span className="text-ink-muted">{vulnerability.compute_ms} ms</span>
+              </div>
+            )}
+          </div>
+
+          {spofError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
+              {spofError}
+            </div>
+          )}
+
+          {vulnerability && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-paper-line text-[10px] uppercase tracking-wider text-ink-muted">
+                  <tr>
+                    <th className="px-3 py-2">Rank / Facility</th>
+                    <th className="px-3 py-2">Tier</th>
+                    <th className="px-3 py-2">Criticality</th>
+                    <th className="px-3 py-2">Baseline Load</th>
+                    <th className="px-3 py-2">N-1 Cost Surge</th>
+                    <th className="px-3 py-2">Unmet TEU</th>
+                    <th className="px-3 py-2">Most Exposed Plant</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-paper-line/70">
+                  {vulnerability.nodes.slice(0, 10).map((row, idx) => {
+                    const tierCls =
+                      row.spof_tier === "CRITICAL"
+                        ? "bg-red-100 text-red-800"
+                        : row.spof_tier === "HIGH"
+                        ? "bg-amber-100 text-amber-800"
+                        : row.spof_tier === "MODERATE"
+                        ? "bg-sky-100 text-sky-800"
+                        : "bg-emerald-100 text-emerald-800";
+                    return (
+                      <tr
+                        key={row.entity_id}
+                        onClick={() => {
+                          setSelectedNodeId(row.entity_id);
+                          onSelectNode?.(row.entity_id);
+                        }}
+                        className="cursor-pointer hover:bg-paper-hover transition-colors"
+                      >
+                        <td className="px-3 py-2">
+                          <div className="font-semibold text-ink-primary">
+                            #{idx + 1} {row.name}
+                          </div>
+                          <div className="font-mono text-[10px] text-ink-muted">
+                            {row.entity_id} · {row.entity_type} · {row.region}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${tierCls}`}>
+                            {row.spof_tier}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 font-mono font-bold text-ink-primary">
+                          {row.criticality_score}/100
+                        </td>
+                        <td className="px-3 py-2 font-mono text-ink-secondary">
+                          {row.baseline_flow_teu.toLocaleString()} TEU/d
+                        </td>
+                        <td className="px-3 py-2 font-mono font-semibold text-red-700">
+                          +${row.cost_surge_usd.toLocaleString()}/d
+                          <span className="ml-1 text-[10px] text-ink-muted">
+                            (+{row.cost_surge_pct}%)
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 font-mono">
+                          {row.unmet_teu_exposure > 0 ? (
+                            <span className="font-bold text-red-700">
+                              {row.unmet_teu_exposure.toFixed(1)} TEU
+                            </span>
+                          ) : (
+                            <span className="text-emerald-700">0.0 TEU</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-ink-secondary">
+                          {row.most_exposed_plant_name ?? "—"}
+                          {row.min_ttls_days !== null && (
+                            <span className="ml-1.5 font-mono text-[10px] text-ink-muted">
+                              (TTLS {row.min_ttls_days}d)
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Facility Directory & Node Connectivity Details */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

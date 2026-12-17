@@ -5,6 +5,7 @@ import { asciApi } from "./api/client";
 import { TopNavbar } from "./components/layout/TopNavbar";
 import { PAGE_META, PageHeader } from "./components/layout/PageHeader";
 import { GlobalSearchModal } from "./components/layout/GlobalSearchModal";
+import { CopilotDrawer } from "./components/layout/CopilotDrawer";
 import { NodeDetailDrawer } from "./components/layout/NodeDetailDrawer";
 import { NotificationDrawer } from "./components/layout/NotificationDrawer";
 import { OverviewPage } from "./pages/OverviewPage";
@@ -74,6 +75,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [inspectedNodeId, setInspectedNodeId] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
@@ -555,6 +557,7 @@ export function App() {
           edgeCount={baseEdges.length}
           alertCount={activeDisruptionCount}
           onOpenSearch={() => setSearchOpen(true)}
+          onOpenCopilot={() => setCopilotOpen(true)}
           onOpenNotifications={() => setNotificationsOpen(true)}
           onPollLive={() => void handlePollLive()}
           onRefreshTelemetry={() => void handleRefreshTelemetry()}
@@ -720,6 +723,14 @@ export function App() {
         onOpenWhatIf={() => setActiveTab("optimization")}
         busy={busy}
         mitigatingEventId={mitigatingEventId}
+      />
+
+      {/* 6. NLI-Verified Ask ASCI Corridor Copilot Drawer */}
+      <CopilotDrawer
+        open={copilotOpen}
+        onClose={() => setCopilotOpen(false)}
+        activePlanId={planResponse?.plan?.plan_id ?? null}
+        llmProvider={controls.llmProvider}
       />
     </div>
     </MotionConfig>

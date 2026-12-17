@@ -599,6 +599,106 @@ export interface RealizedOutcomeResponse {
   updated_recovery_curve: number[];
 }
 
+export interface ParetoPoint {
+  id: string;
+  label: string;
+  carbon_price_usd_per_tonne: number;
+  speed_penalty_usd_per_hr?: number;
+  freight_cost_usd: number;
+  objective_with_carbon_usd: number;
+  total_co2_tonnes: number;
+  all_road_benchmark_co2_tonnes: number;
+  co2_saved_vs_all_road_tonnes: number;
+  avg_transit_hours?: number;
+  rail_share_pct: number;
+  road_share_pct: number;
+  delivered_teu: number;
+  unmet_demand_teu: number;
+  cvar_cost_usd: number | null;
+  active_corridor_flows: number;
+  cost_premium_usd: number;
+  cost_premium_pct: number;
+  co2_saved_vs_lowest_cost_tonnes: number;
+  co2_reduction_vs_lowest_cost_pct: number;
+  is_pareto_efficient: boolean;
+}
+
+export interface ParetoFrontierResponse {
+  event_id: string | null;
+  risk_mode: string;
+  emission_factors: {
+    road_kg_co2_per_tkm: number;
+    rail_kg_co2_per_tkm: number;
+    avg_teu_payload_tonnes: number;
+    source: string;
+  };
+  compute_ms: number;
+  points: ParetoPoint[];
+}
+
+export interface CopilotClaim {
+  claim: string;
+  verdict: "ENTAILED" | "NEUTRAL" | "CONTRADICTED" | "UNCITED";
+  entailment_score: number;
+  contradiction_score: number;
+  cited_ids: string[];
+}
+
+export interface CopilotCitation {
+  citation_id: string;
+  source: string;
+  trust_tier: string;
+  snippet: string;
+}
+
+export interface CopilotAskResponse {
+  question: string;
+  answer: string;
+  mode: "live_llm" | "deterministic_grounded";
+  provider: string;
+  model: string;
+  fallback_reason?: string | null;
+  entailment_backend: string;
+  grounded_ratio: number;
+  verified_citations: string[];
+  rejected_citations: string[];
+  claims: CopilotClaim[];
+  citations: CopilotCitation[];
+  latency_ms: number;
+}
+
+export interface VulnerabilityNodeRow {
+  entity_id: string;
+  name: string;
+  entity_type: "PORT" | "ICD" | "PLANT";
+  region: string;
+  capacity_teu_per_day: number;
+  baseline_flow_teu: number;
+  cost_surge_usd: number;
+  cost_surge_pct: number;
+  unmet_teu_exposure: number;
+  most_exposed_plant_id: string | null;
+  most_exposed_plant_name: string | null;
+  min_ttls_days: number | null;
+  criticality_score: number;
+  resilience_score: number;
+  spof_tier: "CRITICAL" | "HIGH" | "MODERATE" | "RESILIENT";
+}
+
+export interface NetworkVulnerabilityResponse {
+  network_scale: string;
+  shock_severity_pct: number;
+  duration_days: number;
+  baseline_freight_cost_usd: number;
+  baseline_unmet_teu: number;
+  facilities_evaluated: number;
+  critical_spof_count: number;
+  high_risk_count: number;
+  network_resilience_index: number;
+  compute_ms: number;
+  nodes: VulnerabilityNodeRow[];
+}
+
 export interface PlannerControlsState {
   headline: string;
   rawText: string;
